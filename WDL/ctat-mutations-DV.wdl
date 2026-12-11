@@ -662,9 +662,21 @@ task FilterCancerVariants {
         # Generate header
         echo -e "CHROM\tPOS\tREF\tALT\tGENE\tDP\tQUAL\tMQ\tclinvar_sig\tTUMOR\tTISSUE\tCOSMIC_ID\tFATHMM\tchasmplus_pval\tvest_pval\tmupit_link" > ~{base_name}.cancer.tsv
 
-        # Extract fields with bcftools
-        bcftools query -f '%CHROM\t%POS\t%REF\t%ALT\t%INFO/GENE\t%INFO/DP\t%QUAL\t%INFO/MQ\t%INFO/clinvar_sig\t%INFO/TUMOR\t%INFO/TISSUE\t%INFO/COSMIC_ID\t%INFO/FATHMM\t%INFO/chasmplus_pval\t%INFO/vest_pval\t%INFO/mupit_link\n' \
-            ~{base_name}.cancer.vcf >> ~{base_name}.cancer.tsv || true
+        # Extract fields with bcftools.
+        #
+        # -u/--allow-undef-tags is required: it prints "." for tags that are not declared in
+        # the VCF header, mirroring the --lenient behavior of the GATK VariantsToTable call
+        # this replaced. Without it bcftools exits non-zero on the first undefined tag and
+        # writes NO rows at all, leaving a header-only report. Tags that are routinely
+        # absent here:
+        #   MQ                                        - not emitted by DeepVariant
+        #   clinvar_sig, chasmplus_pval, vest_pval,
+        #   mupit_link                                - CRAVAT-derived; absent when incl_cravat=false
+        #
+        # DP is read from the sample FORMAT column ([%DP]), not INFO: DeepVariant emits depth
+        # per-sample, so %INFO/DP is never defined.
+        bcftools query -u -f '%CHROM\t%POS\t%REF\t%ALT\t%INFO/GENE\t[%DP]\t%QUAL\t%INFO/MQ\t%INFO/clinvar_sig\t%INFO/TUMOR\t%INFO/TISSUE\t%INFO/COSMIC_ID\t%INFO/FATHMM\t%INFO/chasmplus_pval\t%INFO/vest_pval\t%INFO/mupit_link\n' \
+            ~{base_name}.cancer.vcf >> ~{base_name}.cancer.tsv
 
     >>>
 
