@@ -403,7 +403,8 @@ def main():
     input_json["output_gvcf"] = output_gvcf
     input_json["deepvariant_use_gpu"] = deepvariant_use_gpu
 
-    input_json["docker"] = "trinityctat/ctat_mutations:5.0.0"
+    # Derived from VERSION so the default image follows the release and cannot go stale.
+    input_json["docker"] = "trinityctat/ctat_mutations_dv:" + VERSION.rsplit("-", 1)[-1]
     # Using DeepVariant v1.10.0 (native RNA-seq model)
     input_json["deepvariant_docker"] = "google/deepvariant:1.10.0"
     input_json["deepvariant_docker_gpu"] = "google/deepvariant:1.10.0-gpu"

@@ -234,10 +234,10 @@ docker pull trinityctat/ctat_mutations:4.3.0
 ### New Docker Images (v5.0.0)
 ```bash
 # CPU-only (default)
-docker pull trinityctat/ctat_mutations:5.0.0
+docker pull trinityctat/ctat_mutations_dv:5.0.0
 
 # GPU-enabled (if available)
-docker pull trinityctat/ctat_mutations:5.0.0
+docker pull trinityctat/ctat_mutations_dv:5.0.0
 # Use --deepvariant_use_gpu flag
 ```
 

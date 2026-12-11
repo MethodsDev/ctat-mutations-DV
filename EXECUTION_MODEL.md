@@ -39,10 +39,10 @@ For Terra deployments, GPU acceleration is available:
 
 ```
 User runs:
-  docker run trinityctat/ctat_mutations:5.0.0 ./ctat-mutations-DV ...
+  docker run trinityctat/ctat_mutations_dv:5.0.0 ./ctat-mutations-DV ...
 
 +-------------------------------------------------------------+
-| Docker Container: trinityctat/ctat_mutations:5.0.0          |
+| Docker Container: trinityctat/ctat_mutations_dv:5.0.0       |
 |                                                             |
 |  ./ctat-mutations-DV (Python CLI) --> Cromwell              |
 |       |         |         |         |                       |
