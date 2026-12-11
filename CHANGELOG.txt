@@ -1,3 +1,18 @@
+# Release 5.0.6 December 11, 2026
+    -cancer variant report table: restored the variant rows. The table was header-only for every 5.0.x
+     run. bcftools query now gets -u/--allow-undef-tags, so INFO tags that are not declared in the VCF
+     header print "." instead of aborting the extraction. Previously the first undefined tag made
+     bcftools exit non-zero and write no rows at all, and a trailing '|| true' masked that failure so
+     the task still reported success. Tags routinely absent here are MQ (not emitted by DeepVariant)
+     and the CRAVAT-derived clinvar_sig, chasmplus_pval, vest_pval and mupit_link (absent whenever
+     incl_cravat=false, which is the default).
+    -cancer variant report table: DP is now read from the sample FORMAT column instead of INFO/DP,
+     which DeepVariant never defines.
+    -cancer variant filter: fixed the gnomAD common-variant prune. The 'continue' sat inside the
+     per-allele loop, where it advanced only that loop and never skipped the variant, so the
+     MAX_GNOMAD_AF (0.01) cutoff rejected nothing. Common polymorphisms reached the cancer variant
+     report whenever dbSNP had not also tagged them with RS.
+
 # Release 5.0.5 October 8, 2026
     -single-cell variant report: fixed SNV alt-read detection for alignments with =/X CIGAR operations
      (alt-supporting reads at SNVs were being dropped; affects all prior single-cell variant reports)
