@@ -4,7 +4,7 @@ set -ex
 
 VERSION=`cat VERSION.txt`
 
-singularity build --disable-cache  ctat_mutations.v${VERSION}.simg docker://trinityctat/ctat_mutations:$VERSION
+singularity build --disable-cache  ctat_mutations.v${VERSION}.simg docker://trinityctat/ctat_mutations_dv:$VERSION
 
 singularity exec -e ctat_mutations.v${VERSION}.simg env
 
