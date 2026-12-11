@@ -54,7 +54,10 @@ if args.str_input_file:
       if len( lstr_ann ) == 1:
         str_ann = lstr_ann[0]
         lstr_ann_gene_names = [ str_token.split("|")[ i_gene_name ] for str_token in str_ann.split(",") ]
-        str_ann_gene_names = ",".join( set(lstr_ann_gene_names))
+        # dict.fromkeys dedupes while preserving snpEff's own ANN ordering, which puts
+        # the most severe annotation first. set() discarded that order and varied with
+        # PYTHONHASHSEED, so the GENE field was not reproducible between runs.
+        str_ann_gene_names = ",".join( dict.fromkeys( lstr_ann_gene_names ) )
 
       # Add gene names to info block
       lstr_line[ C_I_INFO_INDEX ] = C_GENE_NAME+"="+str_ann_gene_names+";"+lstr_line[ C_I_INFO_INDEX ]
