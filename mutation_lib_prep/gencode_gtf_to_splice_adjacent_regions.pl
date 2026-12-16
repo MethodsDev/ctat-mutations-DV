@@ -41,7 +41,7 @@ main: {
             
             foreach my $gene_obj ($gene_obj_ref, $gene_obj_ref->get_additional_isoforms()) {
 
-                my @intron_coordinates = $gene_obj_ref->get_intron_coordinates();
+                my @intron_coordinates = $gene_obj->get_intron_coordinates();
                 
                 foreach my $coordset (@intron_coordinates) {
                     my ($intron_lend, $intron_rend) = sort {$a<=>$b} @$coordset;
@@ -70,7 +70,11 @@ main: {
     
     @entries = sort {$a->{asmbl_id} cmp $b->{asmbl_id}
                      ||
-                         $a->{lend} <=> $b->{lend} } @entries;
+                         $a->{lend} <=> $b->{lend}
+                     ||
+                         $a->{rend} <=> $b->{rend}
+                     ||
+                         $a->{name} cmp $b->{name} } @entries;
 
 
     foreach my $entry (@entries) {
