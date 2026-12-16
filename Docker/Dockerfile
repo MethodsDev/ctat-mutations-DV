@@ -168,7 +168,7 @@ ENV PATH=/usr/local/src/ctat-mutations/WDL/:/usr/local/src/ctat-mutations/src/:$
 ## MethodsDev CTAT mutations DV
 WORKDIR $SRC
 ENV CTAT_MUTATIONS_VERSION=6.0.1
-ENV CTAT_MUTATIONS_COMMIT=c532d996caa08da373315773f855b2d0ab2e3915
+ENV CTAT_MUTATIONS_COMMIT=762abb775a104288c657481956c5da9e5d7873d8
 
 # Clone from GitHub using specific commit
 RUN git clone --recursive https://github.com/MethodsDev/ctat-mutations-DV.git ctat-mutations && \
