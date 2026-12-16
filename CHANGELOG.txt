@@ -1,3 +1,13 @@
+# Release 6.0.1 December 16, 2026
+    -the image includes ctat-genome-lib-builder (69d60f0) at
+     /usr/local/src/ctat-mutations/ctat-genome-lib-builder. Its util/ctat_genome_lib_manager.py
+     install-mutation-lib downloads the current CTAT mutation lib, checks it, and integrates it into an
+     installed genome lib; status reports what is installed. See the wiki Installation page.
+    -mutation_lib_prep/gencode_gtf_to_splice_adjacent_regions.pl: introns are now collected from every
+     isoform (previously from one isoform per gene, chosen arbitrarily), so splice-adjacent regions are
+     complete and the same on every run. Libs built with the earlier script under-flag variants near
+     alternative splice sites; install-mutation-lib rebuilds this file with the fixed script.
+
 # Release 6.0.0 December 16, 2026
     -new workflow WDL/ctat-mutations-DV-cluster-guided.wdl for single-cell data: runs DeepVariant on the
      full sample and separately on each cell cluster, so variants confined to one population are not
