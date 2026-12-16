@@ -25,7 +25,7 @@ workflow ctat_mutations_DV_Terra_hg38 {
     String umi_bam_tag = "XM"
     Int normalize_max_cov_level = 1000
     Boolean is_long_reads = false
-    Int? preemptible
+    Int preemptible = 2  # preemptible attempts per task before falling back to a regular VM; 0 disables
 
     # annotation toggles
     Boolean incl_snpEff = true

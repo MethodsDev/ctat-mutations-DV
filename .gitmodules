@@ -10,3 +10,7 @@
 [submodule "plugins/bamsifter"]
 	path = plugins/bamsifter
 	url = https://github.com/trinityrnaseq/bamsifter.git
+[submodule "wiki"]
+	path = wiki
+	url = https://github.com/MethodsDev/ctat-mutations-DV.wiki.git
+	branch = master
