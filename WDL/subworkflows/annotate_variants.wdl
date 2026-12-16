@@ -18,9 +18,9 @@ workflow annotate_variants_wf {
         Boolean incl_repeats = true
         Boolean incl_homopolymers = true
         Boolean incl_splice_dist = true
+        Boolean incl_alphamissense = true  # runs only when alphamissense_vcf is provided
 
-        Boolean incl_cosmic = true
-        Boolean incl_cravat = false  # Disabled due to SQLite locking issues with read-only genome lib mount
+        Boolean incl_cravat = true  # OpenCRAVAT (open-cravat 3.x, offline); runs only when the cravat_v3 module library (cravat_lib_dir or cravat_lib_tar_gz) is provided
 
         File? dbsnp_vcf
         File? dbsnp_vcf_index
@@ -28,11 +28,11 @@ workflow annotate_variants_wf {
         File? gnomad_vcf
         File? gnomad_vcf_index
 
+        File? alphamissense_vcf
+        File? alphamissense_vcf_index
+
         File? rna_editing_vcf
         File? rna_editing_vcf_index
-
-        File? cosmic_vcf
-        File? cosmic_vcf_index
 
         File? ref_splice_adj_regions_bed
         
@@ -72,11 +72,11 @@ workflow annotate_variants_wf {
         gnomad_vcf:{help:"gnomad vcf file w/ allele frequencies"}
         gnomad_vcf_index:{help:"gnomad VCF index"}
 
+        alphamissense_vcf:{help:"AlphaMissense sites VCF (AM_SCORE, AM_CLASS, AM_PROTEIN, AM_TRANSCRIPT); see mutation_lib_prep/alphamissense_to_vcf.py"}
+        alphamissense_vcf_index:{help:"AlphaMissense VCF index"}
+
         rna_editing_vcf:{help:"RNA editing VCF file"}
         rna_editing_vcf_index:{help:"RNA editing VCF index"}
-
-        cosmic_vcf:{help:"Coding Cosmic Mutation VCF annotated with Phenotype Information"}
-        cosmic_vcf_index:{help:"COSMIC VCF index"}
 
         repeat_mask_bed:{help:"bed file containing repetive element (repeatmasker) annotations (from UCSC genome browser download)"}
 
@@ -224,43 +224,42 @@ workflow annotate_variants_wf {
          }
     }
 
-
-    if (incl_cosmic && ! defined(ExistingAnnots.COSMIC_done) ) {
-        call annotate_cosmic_variants {
+    if (incl_alphamissense && defined(alphamissense_vcf) && ! defined(ExistingAnnots.alphamissense_done) ) {
+        call annotate_alphamissense {
             input:
                 input_vcf = select_first([annotate_splice_distance.vcf, annotate_homopolymers_n_entropy.vcf, annotate_repeats.vcf, annotate_RNA_editing.vcf, annotate_gnomad.vcf, annotate_dbsnp.vcf, snpEff.vcf, left_norm_vcf.vcf, input_vcf]),
                 input_vcf_index = select_first([annotate_splice_distance.vcf_index, annotate_homopolymers_n_entropy.vcf_index, annotate_repeats.vcf_index, annotate_RNA_editing.vcf_index, annotate_gnomad.vcf_index, annotate_dbsnp.vcf_index, snpEff.vcf_index, left_norm_vcf.vcf_index, input_vcf_index]),
-                cosmic_vcf = select_first([cosmic_vcf]),
-                cosmic_vcf_index = select_first([cosmic_vcf_index]),
+                alphamissense_vcf = select_first([alphamissense_vcf]),
+                alphamissense_vcf_index = select_first([alphamissense_vcf_index]),
                 base_name = base_name,
-                scripts_path = scripts_path,
                 docker = docker,
                 preemptible = preemptible
         }
-
     }
 
-    if (incl_cravat && ! defined(ExistingAnnots.CRAVAT_done) ) {
+
+    if (incl_cravat && (defined(cravat_lib_tar_gz) || defined(cravat_lib_dir)) && ! defined(ExistingAnnots.CRAVAT_done) ) {
          
         call open_cravat {
             input:
-                input_vcf = select_first([annotate_cosmic_variants.vcf, annotate_splice_distance.vcf, annotate_homopolymers_n_entropy.vcf, annotate_repeats.vcf, annotate_RNA_editing.vcf, annotate_gnomad.vcf, annotate_dbsnp.vcf, snpEff.vcf, left_norm_vcf.vcf, input_vcf]),
-                input_vcf_index = select_first([annotate_cosmic_variants.vcf_index, annotate_splice_distance.vcf_index, annotate_homopolymers_n_entropy.vcf_index, annotate_repeats.vcf_index, annotate_RNA_editing.vcf_index, annotate_gnomad.vcf_index, annotate_dbsnp.vcf_index, snpEff.vcf_index, left_norm_vcf.vcf_index, input_vcf_index]),
+                input_vcf = select_first([annotate_alphamissense.vcf, annotate_splice_distance.vcf, annotate_homopolymers_n_entropy.vcf, annotate_repeats.vcf, annotate_RNA_editing.vcf, annotate_gnomad.vcf, annotate_dbsnp.vcf, snpEff.vcf, left_norm_vcf.vcf, input_vcf]),
+                input_vcf_index = select_first([annotate_alphamissense.vcf_index, annotate_splice_distance.vcf_index, annotate_homopolymers_n_entropy.vcf_index, annotate_repeats.vcf_index, annotate_RNA_editing.vcf_index, annotate_gnomad.vcf_index, annotate_dbsnp.vcf_index, snpEff.vcf_index, left_norm_vcf.vcf_index, input_vcf_index]),
                 cravat_lib_tar_gz = cravat_lib_tar_gz,
                 cravat_lib_dir = cravat_lib_dir,
                 genome_version = select_first([genome_version]),
                 base_name = base_name,
                 scripts_path = scripts_path,
                 docker = docker,
-                preemptible = preemptible
+                preemptible = preemptible,
+                cpu = cpu
         }
     }
 
 
     call rename_vcf {
         input:
-            input_vcf = select_first([open_cravat.vcf, annotate_cosmic_variants.vcf, annotate_splice_distance.vcf, annotate_homopolymers_n_entropy.vcf, annotate_repeats.vcf, annotate_RNA_editing.vcf, annotate_gnomad.vcf, annotate_dbsnp.vcf, snpEff.vcf, left_norm_vcf.vcf, input_vcf]),
-            input_vcf_index = select_first([open_cravat.vcf_index, annotate_cosmic_variants.vcf_index, annotate_splice_distance.vcf_index, annotate_homopolymers_n_entropy.vcf_index, annotate_repeats.vcf_index, annotate_RNA_editing.vcf_index, annotate_gnomad.vcf_index, annotate_dbsnp.vcf_index, snpEff.vcf_index, left_norm_vcf.vcf_index, input_vcf_index]),
+            input_vcf = select_first([open_cravat.vcf, annotate_alphamissense.vcf, annotate_splice_distance.vcf, annotate_homopolymers_n_entropy.vcf, annotate_repeats.vcf, annotate_RNA_editing.vcf, annotate_gnomad.vcf, annotate_dbsnp.vcf, snpEff.vcf, left_norm_vcf.vcf, input_vcf]),
+            input_vcf_index = select_first([open_cravat.vcf_index, annotate_alphamissense.vcf_index, annotate_splice_distance.vcf_index, annotate_homopolymers_n_entropy.vcf_index, annotate_repeats.vcf_index, annotate_RNA_editing.vcf_index, annotate_gnomad.vcf_index, annotate_dbsnp.vcf_index, snpEff.vcf_index, left_norm_vcf.vcf_index, input_vcf_index]),
             base_name = base_name,
             docker=docker,
             preemptible=preemptible
@@ -480,6 +479,53 @@ task annotate_gnomad {
 }
 
 
+task annotate_alphamissense {
+
+    input {
+        File input_vcf
+        File input_vcf_index
+        File alphamissense_vcf
+        File alphamissense_vcf_index
+        String base_name
+
+        String docker
+        Int preemptible
+        Int cpu = 1
+        Int disk = ceil((size(input_vcf, "GB") * 3) + size(alphamissense_vcf, "GB") + 20)
+    }
+
+    command <<<
+        set -ex
+
+        echo "####### Annotate AlphaMissense ########"
+
+        # Exact allele match (CHROM, POS, REF, ALT) against precomputed AlphaMissense
+        # predictions for missense SNVs on canonical transcripts.
+        bcftools annotate \
+            --output-type z \
+            --annotations ~{alphamissense_vcf} \
+            --columns "INFO/AM_SCORE,INFO/AM_CLASS,INFO/AM_PROTEIN,INFO/AM_TRANSCRIPT" \
+            --output ~{base_name}.alphamissense.vcf.gz \
+            ~{input_vcf}
+
+        tabix ~{base_name}.alphamissense.vcf.gz
+    >>>
+
+    output {
+        File vcf = "~{base_name}.alphamissense.vcf.gz"
+        File vcf_index = "~{base_name}.alphamissense.vcf.gz.tbi"
+    }
+
+    runtime {
+        disks: "local-disk " + disk + " HDD"
+        docker: docker
+        memory: "4G"
+        preemptible: preemptible
+        cpu : cpu
+    }
+}
+
+
 task annotate_RNA_editing {
 
     input {
@@ -502,10 +548,17 @@ task annotate_RNA_editing {
 
          echo "######### Annotate RNA Editing #############"
       
+         # REDIportal v3 libraries (mutation_lib_prep/rediportal_to_vcf.py) also carry per-site
+         # sample counts and repeat context; older libraries have RNAEDIT only.
+         columns="INFO/RNAEDIT"
+         if bcftools view -h ~{rna_editing_vcf} | grep -q "^##INFO=<ID=REDI_NSAMPLES,"; then
+             columns="$columns,INFO/REDI_NSAMPLES,INFO/REDI_NTCGA,INFO/REDI_TYPE"
+         fi
+
          bcftools annotate \
             --output-type z \
             --annotations ~{rna_editing_vcf} \
-            --columns "INFO/RNAEDIT" \
+            --columns "$columns" \
             --output ~{base_name}.rna_editing.gz \
             ~{input_vcf}
 
@@ -696,67 +749,6 @@ task annotate_splice_distance {
 
 
 
-task annotate_cosmic_variants {
-
-    input {
-        File input_vcf
-        File input_vcf_index
-
-        File cosmic_vcf
-        File cosmic_vcf_index
-
-        String base_name
-        String scripts_path
-
-        String docker
-        Int preemptible
-        Int cpu = 1
-        Int disk = ceil((size(input_vcf, "GB") * 3) + 20)
-
-    }
-
-
-    command <<<
-
-        set -ex
-
-        echo "############# Annotate COSMIC Variants ################"
-      
-        bcftools annotate \
-            --annotations ~{cosmic_vcf} \
-            --columns "INFO/COSMIC_ID,INFO/TISSUE,INFO/TUMOR,INFO/FATHMM,INFO/SOMATIC" \
-            --output ~{base_name}.annot_cosmic.tmp.vcf \
-            ~{input_vcf}
-
-
-            #must groom for gatk compat
-            ~{scripts_path}/groom_vcf.py \
-                ~{base_name}.annot_cosmic.tmp.vcf ~{base_name}.annot_cosmic.vcf
-      
-            bgzip ~{base_name}.annot_cosmic.vcf
-      
-            tabix ~{base_name}.annot_cosmic.vcf.gz
-
-    >>>
-
-    output {
-        File vcf = "~{base_name}.annot_cosmic.vcf.gz"
-        File vcf_index = "~{base_name}.annot_cosmic.vcf.gz.tbi"
-    }
-
-    runtime {
-        disks: "local-disk " + disk + " HDD"
-        docker: docker
-        memory: "4G"
-        preemptible: preemptible
-        cpu : cpu
-    }
-
-}    
-
-
-
-
 task open_cravat {
 
     input {
@@ -764,8 +756,8 @@ task open_cravat {
         File input_vcf_index
 
         # must specify cravat_lib_dir or cravat_lib_tar_gz
-        File? cravat_lib_tar_gz #providing the tar.gz file with the cravat resources
-        String? cravat_lib_dir  #path to existing cravat lib dir in the ctat genome lib
+        File? cravat_lib_tar_gz #cravat_v3.tar.gz: the prebuilt OpenCRAVAT module library (mutation_lib_prep/build_cravat_lib.sh)
+        String? cravat_lib_dir  #path to an existing cravat_v3 module library directory in the ctat genome lib
         String genome_version
 
         String base_name
@@ -812,10 +804,13 @@ task open_cravat {
         
         export TMPDIR=/tmp # https://github.com/broadinstitute/cromwell/issues/3647
 
+        # open-cravat 3.x against the prebuilt module library (ctat_mutation_lib/cravat_v3): runs offline,
+        # installs nothing, and fails the task unless OpenCRAVAT reports a normal finish.
         ~{scripts_path}/annotate_with_cravat.py \
             --input_vcf ~{input_vcf} \
             --genome ~{genome_version} \
             --cravat_lib_dir $cravat_lib_dir \
+            --mp ~{cpu} \
             --output_vcf ~{base_name}.cravat.tmp.vcf
 
             #must groom for gatk compat
@@ -838,7 +833,7 @@ task open_cravat {
     runtime {
         disks: "local-disk " + disk + " HDD"
         docker: docker
-        memory: "4G"
+        memory: (4 + 2 * cpu) + "G"  # --mp ~{cpu} annotator processes; the gene mapper alone reached ~1 GB on 440k sites
         preemptible: preemptible
         cpu : cpu
     }
@@ -865,8 +860,16 @@ task rename_vcf {
 
         echo "####### Final step: Renaming Vcf ########"
       
-        mv ~{input_vcf} ~{base_name}.annotated.vcf.gz
-        mv ~{input_vcf}.tbi ~{base_name}.annotated.vcf.gz.tbi
+        # Copy rather than move, and take the index from its own declared input.
+        #
+        # `mv ~{input_vcf} ...` moves the task's INPUT file. That only works under a runner that
+        # hands tasks writable copies (Cromwell); miniwdl/apptainer mounts inputs read-only and the
+        # move failed with "Device or resource busy" after every annotation had already finished.
+        # The index was also addressed as ~{input_vcf}.tbi, which assumes the vcf and its index
+        # localize into the SAME directory. input_vcf_index is declared for exactly this purpose,
+        # so use it.
+        cp ~{input_vcf} ~{base_name}.annotated.vcf.gz
+        cp ~{input_vcf_index} ~{base_name}.annotated.vcf.gz.tbi
 
      >>>
 
@@ -948,8 +951,8 @@ task examine_existing_annotations {
         if re.search("##INFO=<ID=DJ,", header) is not None:
             checkpoints.append("splice_dist.done")
 
-        if re.search("##INFO=<ID=COSMIC_ID,", header) is not None:
-            checkpoints.append("COSMIC.done")
+        if re.search("##INFO=<ID=AM_SCORE,", header) is not None:
+            checkpoints.append("alphamissense.done")
 
         if re.search("##INFO=<ID=chasmplus_pval,", header) is not None and re.search("##INFO=<ID=vest_pval,", header) is not None:
             checkpoints.append("CRAVAT.done")
@@ -981,7 +984,7 @@ task examine_existing_annotations {
         File? repeats_done = "repeats.done"
         File? homopolymer_done = "homopolymer.done"
         File? splice_dist_done = "splice_dist.done"
-        File? COSMIC_done = "COSMIC.done"
+        File? alphamissense_done = "alphamissense.done"
         File? CRAVAT_done = "CRAVAT.done"
 
     }

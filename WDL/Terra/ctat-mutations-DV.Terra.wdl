@@ -16,11 +16,11 @@ struct Ctat_mutations_config {
   File db_snp_vcf
   File db_snp_vcf_index
   
-  File cosmic_vcf
-  File cosmic_vcf_index
-  
   File gnomad_vcf
   File gnomad_vcf_index
+
+  File? alphamissense_vcf
+  File? alphamissense_vcf_index
 
   File ref_splice_adj_regions_bed
 
@@ -69,8 +69,8 @@ workflow ctat_mutations_Terra {
     Boolean incl_repeats = true
     Boolean incl_homopolymers = true
     Boolean incl_splice_dist = true
-    Boolean incl_cosmic = true
-    Boolean incl_cravat = false
+    Boolean incl_alphamissense = true
+    Boolean incl_cravat = true
   }
   
   call CTAT_Mutations_wf.ctat_mutations_DV as CM_wf {
@@ -102,10 +102,10 @@ workflow ctat_mutations_Terra {
       cravat_lib_tar_gz = pipe_inputs_config.cravat_lib_tar_gz,
       db_snp_vcf = pipe_inputs_config.db_snp_vcf,
       db_snp_vcf_index = pipe_inputs_config.db_snp_vcf_index,
-      cosmic_vcf = pipe_inputs_config.cosmic_vcf,
-      cosmic_vcf_index = pipe_inputs_config.cosmic_vcf_index,
       gnomad_vcf = pipe_inputs_config.gnomad_vcf,
       gnomad_vcf_index = pipe_inputs_config.gnomad_vcf_index,
+      alphamissense_vcf = pipe_inputs_config.alphamissense_vcf,
+      alphamissense_vcf_index = pipe_inputs_config.alphamissense_vcf_index,
       ref_splice_adj_regions_bed = pipe_inputs_config.ref_splice_adj_regions_bed,
       repeat_mask_bed = pipe_inputs_config.repeat_mask_bed,
       rna_editing_vcf = pipe_inputs_config.rna_editing_vcf,
@@ -123,7 +123,7 @@ workflow ctat_mutations_Terra {
       incl_repeats = incl_repeats,
       incl_homopolymers = incl_homopolymers,
       incl_splice_dist = incl_splice_dist,
-      incl_cosmic = incl_cosmic,
+      incl_alphamissense = incl_alphamissense,
       incl_cravat = incl_cravat
    }
 

@@ -35,8 +35,8 @@ workflow ctat_mutations_DV_Terra_hg38 {
     Boolean incl_repeats = true
     Boolean incl_homopolymers = true
     Boolean incl_splice_dist = true
-    Boolean incl_cosmic = true
-    Boolean incl_cravat = false
+    Boolean incl_alphamissense = true
+    Boolean incl_cravat = true
   
 
 	String gs_base_url = "gs://mdl-ctat-genome-libs/__genome_libs_StarFv1.10/GRCh38_gencode_v22_CTAT_lib_Mar012021.plug-n-play"
@@ -47,11 +47,11 @@ workflow ctat_mutations_DV_Terra_hg38 {
       "ref_bed" : gs_base_url + "/ctat_mutation_lib/refGene.sort.bed.gz",
       "ref_fasta" : gs_base_url + "/ref_genome.fa",
       "ref_fasta_index" : gs_base_url + "/ref_genome.fa.fai",
-      "cravat_lib_tar_gz" : gs_base_url + "/ctat_mutation_lib/cravat.tar.bz2",
+      "cravat_lib_tar_gz" : gs_base_url + "/ctat_mutation_lib/cravat_v3.tar.gz",
+      "alphamissense_vcf" : gs_base_url + "/ctat_mutation_lib/alphamissense.hg38.vcf.gz",
+      "alphamissense_vcf_index" : gs_base_url + "/ctat_mutation_lib/alphamissense.hg38.vcf.gz.tbi",
       "db_snp_vcf" : gs_base_url + "/ctat_mutation_lib/dbsnp.vcf.gz",
       "db_snp_vcf_index" : gs_base_url + "/ctat_mutation_lib/dbsnp.vcf.gz.tbi",
-      "cosmic_vcf" : gs_base_url + "/ctat_mutation_lib/cosmic.vcf.gz",
-      "cosmic_vcf_index" : gs_base_url + "/ctat_mutation_lib/cosmic.vcf.gz.csi",
       "gnomad_vcf" : gs_base_url + "/ctat_mutation_lib/gnomad-lite.vcf.gz",
       "gnomad_vcf_index" : gs_base_url + "/ctat_mutation_lib/gnomad-lite.vcf.gz.csi",
       "ref_splice_adj_regions_bed" : gs_base_url + "/ctat_mutation_lib/ref_annot.splice_adj.bed.gz",
@@ -96,7 +96,7 @@ workflow ctat_mutations_DV_Terra_hg38 {
       incl_repeats = incl_repeats,
       incl_homopolymers = incl_homopolymers,
       incl_splice_dist = incl_splice_dist,
-      incl_cosmic = incl_cosmic,
+      incl_alphamissense = incl_alphamissense,
       incl_cravat = incl_cravat
 
   }

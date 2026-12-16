@@ -192,10 +192,10 @@ def main():
                     vals = line.split("\t")
                     chrpos = "{}:{}".format(vals[0], vals[1])
                     if chrpos in chrpos_homopolymer_set:
-                        vals[7] += ";Homopolymer=1"
+                        vals[7] = ctat_util.add_info_entry(vals[7], "Homopolymer=1")
 
                     entropy_val = chrpos_entropy_dict[chrpos]
-                    vals[7] += ";Entropy={}".format(entropy_val)
+                    vals[7] = ctat_util.add_info_entry(vals[7], "Entropy={}".format(entropy_val))
                     
                     ofh.write("\t".join(vals) + "\n")
 

@@ -53,23 +53,32 @@ RUN wget -q https://github.com/conda-forge/miniforge/releases/latest/download/Mi
 
 ENV PATH="$BIN/miniforge3/bin:${PATH}"
 
-# Install Python packages (keeping open-cravat and igv-reports at specific versions for compatibility)
-# Note: setuptools<70 is required for pkg_resources which is needed by open-cravat
-# Note: chardet<5.0 is required for open-cravat (newer versions removed universaldetector)
+# Install Python packages (open-cravat and igv-reports pinned)
+# numpy, scipy, pysam and psutil are used by the cluster-guided scripts (src/cluster_*.py)
+# Note: setuptools<70 keeps pkg_resources available
+# Note: chardet<5.0 satisfies open-cravat (>=3.0.4,<6)
 RUN conda install -y python=3.11 pip "setuptools<70" wheel && \
     pip install --no-cache-dir --upgrade-strategy=only-if-needed \
         requests \
         pandas \
+        numpy \
+        scipy \
+        pysam \
+        psutil \
         scikit-learn \
         aiosqlite3 \
         "setuptools<70" \
         "chardet<5.0" \
-        open-cravat==2.1.0 \
+        open-cravat==3.2.4 \
         igv-reports==1.9.0 && \
     conda clean -a -y
 
-# Configure open-cravat
-RUN oc config md > /dev/null || true
+# Configure open-cravat for offline use. The module library is supplied at run time
+# (ctat_mutation_lib/cravat_v3); patch_opencravat_offline.py stops the per-run usage upload
+# to the OpenCRAVAT metrics server and presets the system config, then verifies both.
+COPY patch_opencravat_offline.py $SRC/patch_opencravat_offline.py
+RUN oc config md > /dev/null && \
+    python $SRC/patch_opencravat_offline.py
 
 
 ## Samtools 1.21 (latest stable)
@@ -158,7 +167,7 @@ ENV PATH=/usr/local/src/ctat-mutations/WDL/:/usr/local/src/ctat-mutations/src/:$
 
 ## MethodsDev CTAT mutations DV
 WORKDIR $SRC
-ENV CTAT_MUTATIONS_VERSION=5.0.6
+ENV CTAT_MUTATIONS_VERSION=6.0.0
 ENV CTAT_MUTATIONS_COMMIT=5f0a22d5082d7fe4918b1ddff1eddac4b3ce9bec
 
 # Clone from GitHub using specific commit
@@ -191,5 +200,5 @@ WORKDIR /usr/local/src/ctat-mutations
 # Minimap2: 2.28
 # DeepVariant: 1.10.0 (via google/deepvariant Docker image; models bundled in DV image)
 # K8: 1.2
-# open-cravat: 2.1.0 (pinned for compatibility)
+# open-cravat: 3.2.4 (patched offline: no metrics upload)
 # igv-reports: 1.9.0 (pinned for compatibility)

@@ -121,7 +121,7 @@ def main():
                     vals = line.split("\t")
                     chrpos = "{}:{}".format(vals[0], vals[1])
                     if chrpos in exon_splice_adj_dict:
-                        vals[7] += ";SPLICEADJ={}".format(exon_splice_adj_dict[chrpos])
+                        vals[7] = ctat_util.add_info_entry(vals[7], "SPLICEADJ={}".format(exon_splice_adj_dict[chrpos]))
 
                     ofh.write("\t".join(vals) + "\n")
 

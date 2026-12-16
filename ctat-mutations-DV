@@ -8,7 +8,7 @@ import tempfile
 
 import sys
 
-VERSION = "ctat-mutations-DV-5.0.6"
+VERSION = "ctat-mutations-DV-6.0.0"
 
 
 if sys.version_info[0] < 3:
@@ -298,16 +298,17 @@ def main():
         ctat_mutation_lib_path, "RNAediting.library.vcf.gz.csi"
     )
 
-    cosmic_vcf = os.path.join(ctat_mutation_lib_path, "cosmic.vcf.gz")
-    cosmic_vcf_index = os.path.join(ctat_mutation_lib_path, "cosmic.vcf.gz.csi")
-
     repeat_mask_bed = os.path.join(ctat_mutation_lib_path, "repeats_ucsc_gb.bed.gz")
     ref_splice_adj_regions_bed = os.path.join(
         ctat_mutation_lib_path, "ref_annot.splice_adj.bed.gz"
     )
     ref_bed = os.path.join(ctat_mutation_lib_path, "refGene.sort.bed.gz")
 
-    cravat_lib_directory = os.path.join(ctat_mutation_lib_path, "cravat")
+    # open-cravat 3.x module library built by mutation_lib_prep/build_cravat_lib.sh. The older
+    # ctat_mutation_lib/cravat (open-cravat 2.x modules) cannot be read by open-cravat 3.x.
+    cravat_lib_directory = os.path.join(ctat_mutation_lib_path, "cravat_v3")
+    if not os.path.isdir(cravat_lib_directory):
+        cravat_lib_directory = None
 
     properties = os.path.join(ctat_mutation_lib_path, "properties.json")
     if not os.path.exists(properties):
@@ -376,10 +377,14 @@ def main():
     input_json["db_snp_vcf_index"] = db_snp_vcf_index
     input_json["gnomad_vcf"] = gnomad_vcf
     input_json["gnomad_vcf_index"] = gnomad_vcf_index
+
+    # AlphaMissense is optional in the mutation lib: older libs do not carry it.
+    alphamissense_vcf = os.path.join(ctat_mutation_lib_path, "alphamissense.hg38.vcf.gz")
+    if genome_version == "hg38" and os.path.exists(alphamissense_vcf):
+        input_json["alphamissense_vcf"] = alphamissense_vcf
+        input_json["alphamissense_vcf_index"] = alphamissense_vcf + ".tbi"
     input_json["rna_editing_vcf"] = rna_editing_vcf
     input_json["rna_editing_vcf_index"] = rna_editing_vcf_index
-    input_json["cosmic_vcf"] = cosmic_vcf
-    input_json["cosmic_vcf_index"] = cosmic_vcf_index
     input_json["repeat_mask_bed"] = repeat_mask_bed
     input_json["ref_splice_adj_regions_bed"] = ref_splice_adj_regions_bed
     input_json["ref_bed"] = ref_bed
@@ -392,6 +397,12 @@ def main():
         no_filter_cancer_variants = True  # relies largely on cravat
     elif cravat_lib_directory is not None:
         input_json["cravat_lib_dir"] = cravat_lib_directory
+        input_json["incl_cravat"] = True
+    else:
+        input_json["incl_cravat"] = False
+        print("Warning: no OpenCRAVAT module library at ctat_mutation_lib/cravat_v3; "
+              "skipping OpenCRAVAT annotation (see mutation_lib_prep/build_cravat_lib.sh)",
+              file=sys.stderr)
 
     input_json["star_reference_dir"] = star_reference
     input_json["filter_cancer_variants"] = not no_filter_cancer_variants

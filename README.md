@@ -10,7 +10,7 @@ CTAT-Mutations is a comprehensive RNA-seq variant calling pipeline that:
 
 - **Variant Calling**: Uses Google DeepVariant v1.10.0 with native RNA-seq model for short (Illumina) or long (PacBio) RNA-seq reads
 - **Alignment**: Supports STAR (Illumina short reads) and Minimap2 (PacBio long reads)
-- **Annotation**: Integrates dbSNP, gnomAD, COSMIC, CRAVAT, and custom RNA-specific annotations
+- **Annotation**: Integrates dbSNP, gnomAD, CRAVAT, and custom RNA-specific annotations
 - **Filtering**: Quality-based filtering using DeepVariant's neural network scores
 - **Cancer Variant Reporting**: Specialized filtering and IGV report generation for cancer variants
 
@@ -127,6 +127,20 @@ which will execute ctat-mutations-DV on an small set of pacbio long reads includ
 
 For now, we reuse the ctat genome lib for the old ctat-mutations software, and so see these earlier [data library installation instructions](https://github.com/TrinityCTAT/ctat-mutations/wiki/CTAT-mutations-installation).
 
+
+### OpenCRAVAT annotation and licensing
+
+Variants are annotated with [OpenCRAVAT](https://opencravat.org) (ClinVar, CIViC, Cancer Hotspots,
+CHASMplus, VEST, MuPIT). It is on by default and runs offline against a prebuilt module library,
+`ctat_mutation_lib/cravat_v3` (or `cravat_v3.tar.gz` on Terra); nothing is installed or downloaded
+while the pipeline runs. If the library is not present, the step is skipped. To build or rebuild
+it, see `mutation_lib_prep/build_cravat_lib.sh`. Turn the step off with `--no_cravat` (wrapper) or
+`incl_cravat=false` (WDL).
+
+**Licensing:** some of the OpenCRAVAT modules, notably CHASMplus and VEST, are free for academic and
+non-commercial use only. Academic and non-commercial users need not do anything. Commercial users
+should contact OpenCRAVAT (https://opencravat.org) to arrange licensing before using these
+annotations, or run with OpenCRAVAT turned off.
 
 ## Citations for CTAT-Mutations-DV workflow components
 

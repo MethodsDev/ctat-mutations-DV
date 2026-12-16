@@ -1,3 +1,72 @@
+# Release 6.0.0 December 16, 2026
+    -new workflow WDL/ctat-mutations-DV-cluster-guided.wdl for single-cell data: runs DeepVariant on the
+     full sample and separately on each cell cluster, so variants confined to one population are not
+     lost to dilution, re-counts every cluster at every site found, adds a per-cluster beta-binomial
+     background test, annotates the union, and writes one VCF with the clusters as samples. Detection
+     and annotation only. See docs/CLUSTER_GUIDED_DESIGN.md.
+    -optional recurrence panel of normals (pon_vcf; built with src/build_recurrence_pon.py): PON_N and
+     PON_N_LOWVAF counts are added to INFO; nothing is filtered.
+    -genome lib: this release expects the updated ctat_mutation_lib (cravat_v3 module library,
+     alphamissense.hg38.vcf.gz, REDIportal v3 RNAediting.library.vcf.gz). Steps whose lib files are
+     absent are skipped.
+    -removed COSMIC annotation. COSMIC's license no longer allows us to redistribute its data, so the
+     annotate_cosmic_variants step, the cosmic_vcf / incl_cosmic inputs (main, cluster-guided and Terra
+     workflows, and the ctat-mutations-DV wrapper), and mutation_lib_prep/cosmic_integrator.py are gone.
+     The COSMIC_ID, TISSUE, TUMOR, FATHMM and SOMATIC INFO fields are no longer written.
+    -cancer variant report: dropped the TUMOR, TISSUE, COSMIC_ID and FATHMM columns, and the rule that
+     kept variants whose COSMIC-supplied FATHMM call was CANCER or PATHOGENIC. Variants are still kept on
+     CHASMplus or VEST p-value and on ClinVar pathogenic.
+    -example and test outputs: stripped the COSMIC fields from the tracked VCFs and tables, and removed
+     the generated IGV HTML reports that embedded them.
+    -added AlphaMissense annotation (annotate_alphamissense step, alphamissense_vcf / incl_alphamissense
+     inputs in the main, cluster-guided and Terra workflows). Each missense SNV gets the precomputed
+     AlphaMissense score (AM_SCORE), class (AM_CLASS: likely_benign / ambiguous / likely_pathogenic),
+     amino-acid change (AM_PROTEIN) and the canonical transcript scored (AM_TRANSCRIPT). The step runs
+     only when the lib file is supplied; the ctat-mutations-DV wrapper passes
+     ctat_mutation_lib/alphamissense.hg38.vcf.gz when it exists. Build that file from the Zenodo
+     predictions with mutation_lib_prep/alphamissense_to_vcf.py. The predictions are CC BY 4.0
+     (Copyright 2023 DeepMind Technologies Limited; cite Cheng et al., Science 2023).
+    -cancer variant report: added AM_SCORE, AM_CLASS and AM_PROTEIN columns. They do not change which
+     variants the report keeps.
+    -OpenCRAVAT upgraded from open-cravat 2.1.0 to 3.2.4. The 2.1.0 step no longer completed: on an
+     18k-variant test VCF it stopped with "database is locked" before writing any output. 3.2.4 runs
+     offline against a prebuilt module library, ctat_mutation_lib/cravat_v3 (or cravat_v3.tar.gz on
+     Terra), built by mutation_lib_prep/build_cravat_lib.sh with pinned versions of ClinVar, CIViC,
+     Cancer Hotspots, CHASMplus, VEST and MuPIT. Nothing is installed or downloaded at run time.
+    -docker: open-cravat 3.x posts usage metrics (machine details, variant count, modules) to the
+     OpenCRAVAT metrics server after every run, whatever its save_metrics setting. The image now runs
+     Docker/patch_opencravat_offline.py, which disables that upload, points the store, publish and
+     metrics URLs at a local address nothing listens on, and moves OpenCRAVAT's working directories
+     under /tmp so the package can sit on a read-only filesystem.
+    -annotate_with_cravat.py: success is read from the job database (oc exits 0 even when the job
+     fails). OpenCRAVAT's fields are renamed from OC_<module>__<field> to <module>_<field> (the names
+     the pipeline already used, e.g. clinvar_sig, chasmplus_pval) and added to the input VCF with
+     bcftools annotate, so every input record is kept even when OpenCRAVAT rejects a line. It runs
+     a fixed annotator list (clinvar, civic, cancer_hotspots, chasmplus, vest, mupit), and fails if
+     any of them is missing from the finished job or the job log holds a Traceback.
+    -docker: open-cravat's start-of-run query to the module store for minimum module versions is
+     also disabled; with both patches a run makes no network connection attempts at all.
+    -cancer variant filter: new keep-rules for ClinVar oncogenicity (Oncogenic / Likely_oncogenic),
+     ClinVar somatic clinical impact Tier I or II, any CIViC variant, and Cancer Hotspots. The ClinVar
+     germline rule no longer keeps "Conflicting_classifications_of_pathogenicity", which the old
+     "pathogenic" search matched.
+    -cancer variant report: added clinvar_onc_classification, clinvar_somatic_impact, civic_id and
+     cancer_hotspots_samples columns.
+    -ctat-mutations-DV wrapper and Terra: point at cravat_v3 (wrapper: only when that directory exists).
+    -OpenCRAVAT is now on by default (incl_cravat=true) in the main, cluster-guided and Terra
+     workflows. The step runs only when a cravat_v3 library is provided (cravat_lib_dir or
+     cravat_lib_tar_gz); the wrapper turns it on when ctat_mutation_lib/cravat_v3 exists and warns
+     and skips it otherwise. The cluster-guided workflow passes the library to the full-sample
+     and union-site annotation.
+    -cancer variant report table: OpenCRAVAT values are shown decoded (e.g. Cancer Hotspots
+     tissue counts and MuPIT links no longer show %2C).
+    -mutation_lib_prep/rediportal_to_vcf.py: builds the RNA-editing library from REDIportal v3
+     (hg38, about 15.6M sites after dropping REF mismatches) instead of the 2017 release lifted
+     from hg19. The RNA-editing annotation step carries REDI_NSAMPLES, REDI_NTCGA and REDI_TYPE
+     when the library provides them; with an older library it adds RNAEDIT only, as before.
+    -README: OpenCRAVAT licensing. CHASMplus and VEST are free for academic and non-commercial
+     use; commercial users should contact OpenCRAVAT to arrange licensing.
+
 # Release 5.0.6 December 11, 2026
     -cancer variant report table: restored the variant rows. The table was header-only for every 5.0.x
      run. bcftools query now gets -u/--allow-undef-tags, so INFO tags that are not declared in the VCF

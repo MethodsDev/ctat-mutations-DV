@@ -1,5 +1,19 @@
-mkdir -p $CTAT_GENOME_LIB/ctat_mutation_lib/cravat
-oc config md $CTAT_GENOME_LIB/ctat_mutation_lib/cravat
-oc module install-base
-oc module install --yes vest chasmplus vcfreporter mupit clinvar
-
+# OpenCRAVAT module library (open-cravat 3.x)
+#
+# Build it with build_cravat_lib.sh; it writes $OUT/cravat_v3 (and cravat_v3.tar.gz for Terra)
+# with pinned module versions and a MANIFEST.tsv. Install the directory as
+# $CTAT_GENOME_LIB/ctat_mutation_lib/cravat_v3.
+#
+#   mutation_lib_prep/build_cravat_lib.sh $CTAT_GENOME_LIB/ctat_mutation_lib
+#
+# The library build is the only step that contacts the OpenCRAVAT store. Pipeline runs use the
+# finished library offline; the docker image's open-cravat is patched so it sends no usage metrics
+# (Docker/patch_opencravat_offline.py).
+#
+# The older ctat_mutation_lib/cravat directory (open-cravat 2.x modules) cannot be read by
+# open-cravat 3.x.
+#
+# Licensing: some modules, notably CHASMplus and VEST, are free for academic and non-commercial
+# use only. Academic users need not do anything; commercial users should contact OpenCRAVAT
+# (https://opencravat.org) to arrange licensing. MANIFEST.tsv records each module's
+# commercial_warning field.

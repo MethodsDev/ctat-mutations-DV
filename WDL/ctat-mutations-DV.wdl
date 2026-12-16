@@ -33,15 +33,15 @@ workflow ctat_mutations_DV {
         File? gnomad_vcf
         File? gnomad_vcf_index
 
+        File? alphamissense_vcf
+        File? alphamissense_vcf_index
+
         File? rna_editing_vcf
         File? rna_editing_vcf_index
 
         File? repeat_mask_bed
 
         File? ref_splice_adj_regions_bed
-
-        File? cosmic_vcf
-        File? cosmic_vcf_index
 
         File? ref_bed
 
@@ -90,9 +90,9 @@ workflow ctat_mutations_DV {
         Boolean incl_rna_editing = true
         Boolean incl_repeats = true
         Boolean incl_homopolymers = true
-        Boolean incl_cravat = false  # Disabled due to SQLite locking issues with read-only genome lib mount
+        Boolean incl_cravat = true  # OpenCRAVAT (open-cravat 3.x, offline); runs only when the cravat_v3 module library (cravat_lib_dir or cravat_lib_tar_gz) is provided
         Boolean incl_splice_dist = true
-        Boolean incl_cosmic = true
+        Boolean incl_alphamissense = true  # runs only when alphamissense_vcf is provided
 
 
         Float star_extra_disk_space = 30
@@ -138,11 +138,11 @@ workflow ctat_mutations_DV {
         gnomad_vcf:{help:"gnomad vcf file w/ allele frequencies"}
         gnomad_vcf_index:{help:"gnomad VCF index"}
 
+        alphamissense_vcf:{help:"AlphaMissense sites VCF (precomputed missense pathogenicity; ctat_mutation_lib/alphamissense.hg38.vcf.gz)"}
+        alphamissense_vcf_index:{help:"AlphaMissense VCF index"}
+
         rna_editing_vcf:{help:"RNA editing VCF file"}
         rna_editing_vcf_index:{help:"RNA editing VCF index"}
-
-        cosmic_vcf:{help:"Coding Cosmic Mutation VCF annotated with Phenotype Information"}
-        cosmic_vcf_index:{help:"COSMIC VCF index"}
 
         repeat_mask_bed:{help:"bed file containing repetive element (repeatmasker) annotations (from UCSC genome browser download)"}
 
@@ -458,12 +458,12 @@ workflow ctat_mutations_DV {
                     cravat_lib_dir = cravat_lib_dir,
                     ref_fasta = ref_fasta,
                     ref_fasta_index = ref_fasta_index,
-                    cosmic_vcf=cosmic_vcf,
-                    cosmic_vcf_index=cosmic_vcf_index,
                     dbsnp_vcf=db_snp_vcf,
                     dbsnp_vcf_index=db_snp_vcf_index,
                     gnomad_vcf=gnomad_vcf,
                     gnomad_vcf_index=gnomad_vcf_index,
+                    alphamissense_vcf=alphamissense_vcf,
+                    alphamissense_vcf_index=alphamissense_vcf_index,
                     rna_editing_vcf=rna_editing_vcf,
                     rna_editing_vcf_index=rna_editing_vcf_index,
                     repeat_mask_bed=repeat_mask_bed,
@@ -481,7 +481,7 @@ workflow ctat_mutations_DV {
                     incl_repeats = annotate_variants && incl_repeats,
                     incl_homopolymers = annotate_variants && incl_homopolymers,
                     incl_splice_dist = annotate_variants && incl_splice_dist,
-                    incl_cosmic = annotate_variants && incl_cosmic,
+                    incl_alphamissense = annotate_variants && incl_alphamissense,
                     incl_cravat = annotate_variants && incl_cravat
             }
 
@@ -660,7 +660,7 @@ task FilterCancerVariants {
 
         # Convert filtered VCF file to tab file using bcftools (no GATK dependency)
         # Generate header
-        echo -e "CHROM\tPOS\tREF\tALT\tGENE\tDP\tQUAL\tMQ\tclinvar_sig\tTUMOR\tTISSUE\tCOSMIC_ID\tFATHMM\tchasmplus_pval\tvest_pval\tmupit_link" > ~{base_name}.cancer.tsv
+        echo -e "CHROM\tPOS\tREF\tALT\tGENE\tDP\tQUAL\tMQ\tAM_SCORE\tAM_CLASS\tAM_PROTEIN\tclinvar_sig\tclinvar_onc_classification\tclinvar_somatic_impact\tcivic_id\tcancer_hotspots_samples\tchasmplus_pval\tvest_pval\tmupit_link" > ~{base_name}.cancer.tsv
 
         # Extract fields with bcftools.
         #
@@ -670,13 +670,19 @@ task FilterCancerVariants {
         # writes NO rows at all, leaving a header-only report. Tags that are routinely
         # absent here:
         #   MQ                                        - not emitted by DeepVariant
-        #   clinvar_sig, chasmplus_pval, vest_pval,
-        #   mupit_link                                - CRAVAT-derived; absent when incl_cravat=false
+        #   AM_SCORE, AM_CLASS, AM_PROTEIN            - AlphaMissense; missense SNVs only, and only
+        #                                               when alphamissense_vcf is provided
+        #   clinvar_*, civic_id, cancer_hotspots_samples,
+        #   chasmplus_pval, vest_pval, mupit_link     - OpenCRAVAT-derived; absent when incl_cravat=false
         #
         # DP is read from the sample FORMAT column ([%DP]), not INFO: DeepVariant emits depth
         # per-sample, so %INFO/DP is never defined.
-        bcftools query -u -f '%CHROM\t%POS\t%REF\t%ALT\t%INFO/GENE\t[%DP]\t%QUAL\t%INFO/MQ\t%INFO/clinvar_sig\t%INFO/TUMOR\t%INFO/TISSUE\t%INFO/COSMIC_ID\t%INFO/FATHMM\t%INFO/chasmplus_pval\t%INFO/vest_pval\t%INFO/mupit_link\n' \
+        bcftools query -u -f '%CHROM\t%POS\t%REF\t%ALT\t%INFO/GENE\t[%DP]\t%QUAL\t%INFO/MQ\t%INFO/AM_SCORE\t%INFO/AM_CLASS\t%INFO/AM_PROTEIN\t%INFO/clinvar_sig\t%INFO/clinvar_onc_classification\t%INFO/clinvar_somatic_impact\t%INFO/civic_id\t%INFO/cancer_hotspots_samples\t%INFO/chasmplus_pval\t%INFO/vest_pval\t%INFO/mupit_link\n' \
             ~{base_name}.cancer.vcf >> ~{base_name}.cancer.tsv
+
+        # OpenCRAVAT values are percent-encoded in the VCF (',' ';' '=' ':'); decode them for the
+        # table. %25 ('%') goes last so an encoded '%2C' is not decoded twice.
+        sed -i -e 's/%2C/,/g; s/%3B/;/g; s/%3D/=/g; s/%3A/:/g; s/%25/%/g' ~{base_name}.cancer.tsv
 
     >>>
 
@@ -716,8 +722,7 @@ task CancerVariantReport {
         ~{input_vcf} \
         ~{ref_fasta} \
         --flanking 1000 \
-        --info-columns-prefixes COSMIC_ID \
-        --info-columns GENE clinvar_sig FATHMM TISSUE TUMOR chasmplus_pval vest_pval mupit_link \
+        --info-columns GENE AM_SCORE AM_CLASS AM_PROTEIN clinvar_sig clinvar_onc_classification clinvar_somatic_impact civic_id cancer_hotspots_samples chasmplus_pval vest_pval mupit_link \
         --tracks ~{bam} \
         ~{ref_bed} \
         --output ~{base_name}.cancer.igvjs_viewer.html
@@ -978,8 +983,13 @@ task DeepVariant_cpu {
         Int num_shards = 18
         String docker
         Int preemptible
-        Int cpu = 18
-        Float memory = 36
+        # Reserve in proportion to the shards actually requested.  Both formulas
+        # give the previous fixed values (18 cpu, 36 GB) at the default of 18
+        # shards, so the production request is unchanged; a smaller num_shards
+        # now frees the rest of the host instead of reserving it idle.
+        # DeepVariant_gpu below still has the fixed 18/36; untested here.
+        Int cpu = num_shards
+        Float memory = 2.0 * num_shards
     }
 
     String model_type = if is_long_reads then "MASSEQ" else "RNASEQ"
@@ -1329,9 +1339,14 @@ task CreateBamIndex {
 
         # monitor_script.sh &
 
-        samtools index ~{input_bam}
-
-        mv ~{input_bam}.bai .
+        # Write the index straight to the working directory with -o.
+        #
+        # `samtools index <bam>` writes <bam>.bai NEXT TO THE INPUT, and the `mv` that followed
+        # moved it out of there. Both touch the input's directory, which only works under a runner
+        # that localizes inputs as writable copies (Cromwell). miniwdl/apptainer mounts inputs
+        # read-only, so the write failed with "Device or resource busy". -o needs samtools >= 1.11;
+        # the image ships 1.21.
+        samtools index -o ~{name}.bai ~{input_bam}
     >>>
 
     runtime {

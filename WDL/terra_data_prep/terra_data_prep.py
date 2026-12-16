@@ -34,11 +34,9 @@ def main():
 
     
     resources_required = {"ctat_mutation_lib/refGene.sort.bed.gz",
-                          "ctat_mutation_lib/cravat",
+                          "ctat_mutation_lib/cravat_v3",
                           "ctat_mutation_lib/dbsnp.vcf.gz",
                           "ctat_mutation_lib/dbsnp.vcf.gz.tbi",
-                          "ctat_mutation_lib/cosmic.vcf.gz",
-                          "ctat_mutation_lib/cosmic.vcf.gz.csi",
                           "ctat_mutation_lib/gnomad-lite.vcf.gz",
                           "ctat_mutation_lib/gnomad-lite.vcf.gz.csi",
                           "ctat_mutation_lib/ref_annot.splice_adj.bed.gz",
@@ -66,18 +64,26 @@ def main():
     if missing_resource_flag:
         raise RuntimeError("at least one resource was missing. Please resolve before retrying")
 
-    # prep cravat
-    cravat_lib = "ctat_mutation_lib/cravat.tar.bz2"
+    # optional resources, uploaded when present
+    for resource in ("ctat_mutation_lib/alphamissense.hg38.vcf.gz",
+                     "ctat_mutation_lib/alphamissense.hg38.vcf.gz.tbi"):
+        if os.path.exists(resource):
+            logger.info("-found optional {}".format(resource))
+            resources_required.add(resource)
+
+    # prep cravat (open-cravat 3.x module library; the annotate task extracts it with
+    # --strip-components 1, so the archive holds the cravat_v3 directory)
+    cravat_lib = "ctat_mutation_lib/cravat_v3.tar.gz"
     if not os.path.exists(os.path.join(ctat_genome_lib, cravat_lib)):
-        cmd = "tar -C {} --bzip2 -cvf {} {}".format("ctat_mutation_lib",
-                                                    cravat_lib,
-                                             "cravat")
+        cmd = "set -o pipefail; tar -C {} -cf - {} | gzip -1 > {}".format("ctat_mutation_lib",
+                                                         "cravat_v3",
+                                                         cravat_lib)
         logger.info("-building {}".format(cravat_lib))
         logger.info(cmd)
 
-        subprocess.check_call(cmd, shell=True)
+        subprocess.check_call(cmd, shell=True, executable="/bin/bash")
 
-    resources_required.remove("ctat_mutation_lib/cravat")
+    resources_required.remove("ctat_mutation_lib/cravat_v3")
     resources_required.add(cravat_lib)
 
     # prep star index

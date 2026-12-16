@@ -74,7 +74,7 @@ def main():
                     chrpos = "{}:{}".format(vals[0], vals[1])
                     if chrpos in rpt_dict:
                         rpt_type = ",".join(sorted(rpt_dict[chrpos]))
-                        vals[7] += ";RPT={}".format(rpt_type)
+                        vals[7] = ctat_util.add_info_entry(vals[7], "RPT={}".format(rpt_type))
                     ofh.write("\t".join(vals) + "\n")
 
 

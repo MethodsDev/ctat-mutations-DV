@@ -40,7 +40,7 @@ DV_with_gvcf:
 ## Docker
 
 DV_standard_docker:
-	docker run --rm -v `pwd`:/data -v ${CTAT_GENOME_LIB}:/ctat_genome_lib_dir:ro trinityctat/ctat_mutations_dv:5.0.6 /usr/local/src/ctat-mutations/ctat-mutations-DV --left /data/reads_1.fastq.gz --right /data/reads_2.fastq.gz --sample_id example.DV.docker --genome_lib_dir /ctat_genome_lib_dir -O /data/example.DV_standard.Docker
+	docker run --rm -v `pwd`:/data -v ${CTAT_GENOME_LIB}:/ctat_genome_lib_dir:ro trinityctat/ctat_mutations_dv:6.0.0 /usr/local/src/ctat-mutations/ctat-mutations-DV --left /data/reads_1.fastq.gz --right /data/reads_2.fastq.gz --sample_id example.DV.docker --genome_lib_dir /ctat_genome_lib_dir -O /data/example.DV_standard.Docker
 
 DV_standard_docker_latest:
 	docker run --rm -v `pwd`:/data -v ${CTAT_GENOME_LIB}:/ctat_genome_lib_dir:ro trinityctat/ctat_mutations_dv:latest /usr/local/src/ctat-mutations/ctat-mutations-DV --left /data/reads_1.fastq.gz --right /data/reads_2.fastq.gz --sample_id example.DV.docker --genome_lib_dir /ctat_genome_lib_dir -O /data/example.DV_standard.Docker
@@ -48,7 +48,7 @@ DV_standard_docker_latest:
 ## Singularity
 
 DV_standard_singularity:
-	singularity exec -e -B `pwd`:/data -B ${CTAT_GENOME_LIB}:/ctat_genome_lib_dir:ro ../Docker/ctat_mutations.v5.0.6.simg /usr/local/src/ctat-mutations/ctat-mutations-DV --left /data/reads_1.fastq.gz --right /data/reads_2.fastq.gz --sample_id example.DV.singularity --genome_lib_dir /ctat_genome_lib_dir -O /data/example.DV_standard.Singularity
+	singularity exec -e -B `pwd`:/data -B ${CTAT_GENOME_LIB}:/ctat_genome_lib_dir:ro ../Docker/ctat_mutations.v6.0.0.simg /usr/local/src/ctat-mutations/ctat-mutations-DV --left /data/reads_1.fastq.gz --right /data/reads_2.fastq.gz --sample_id example.DV.singularity --genome_lib_dir /ctat_genome_lib_dir -O /data/example.DV_standard.Singularity
 
 
 ##########################################
@@ -69,7 +69,7 @@ kickstart_bam_GRCh38_variant_ready:
 ## igv_reports test:
 
 igv_reports_hg37:
-	create_report __misc_data/for_igv_reports/cancer.vcf ${CTAT_GENOME_LIB}/ref_genome.fa --flanking 1000 --info-columns GENE TISSUE TUMOR COSMIC_ID GENE SOMATIC CHASM_PVALUE CHASM_FDR VEST_PVALUE VEST_FDR --tracks __misc_data/for_igv_reports/refGene.sort.bed __misc_data/for_igv_reports/recalibrated.bam --output example.igv_report.html
+	create_report __misc_data/for_igv_reports/cancer.vcf ${CTAT_GENOME_LIB}/ref_genome.fa --flanking 1000 --info-columns GENE CHASM_PVALUE CHASM_FDR VEST_PVALUE VEST_FDR --tracks __misc_data/for_igv_reports/refGene.sort.bed __misc_data/for_igv_reports/recalibrated.bam --output example.igv_report.html
 
 
 ###############

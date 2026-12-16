@@ -335,27 +335,6 @@ class ScriptTester( ParentPipelineTester.ParentPipelineTester ):
         # Evaluate
         self.func_test_true( f_success )
 
-    def test_filter_vcf_for_cancer_for_FATHMM_filtering( self ):
-        """
-        Test filter_vcf_for_cancer for FATHMM features.
-        """
-        # Create test environment
-        str_filter_cancer_script = os.path.join( self.str_script_dir, "filter_vcf_for_cancer.py" )
-        str_test_file = os.path.join( self.str_test_data_dir, "test_filter_vcf_for_cancer_FATHMM.vcf" )
-        str_answer_file = os.path.join( self.str_test_data_dir, "test_filter_vcf_for_cancer_FATHMM_ANSWER.vcf" )
-        str_result_file = os.path.join( self.str_test_data_dir_working, "test_filter_for_cancer_FATHMM.vcf" )
-        self.func_make_dummy_dir( self.str_test_data_dir_working )
-        self.func_make_dummy_dir( self.str_test_data_dir )
-        # Call Example script
-        str_command = " ".join( [ str_filter_cancer_script, str_test_file, str_result_file ] )
-        Commandline.Commandline().func_CMD( str_command )
-        # Check test environment for results
-        f_success = self.func_are_files_equivalent( str_answer_file, str_result_file )
-        # Destroy environment
-        self.func_remove_files( [ str_result_file ] )
-        # Evaluate
-        self.func_test_true( f_success )
-
     def test_filter_vcf_for_cancer_for_ALL_filtering( self ):
         """
         Test filter_vcf_for_cancer for ALL possible features.

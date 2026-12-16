@@ -60,7 +60,7 @@ if args.str_input_file:
 
                 if str_header_type:
                     # GATK does not like certain 4.2 features so, remove them here.
-                    # COSMIC does not include number in the id so we have to add one
+                    # Some annotation sources omit Number from INFO definitions, so we add one:
                     # the most liberal one for String is ".", which we use here.
                     if not(len(lstr_line) == 1):
                         print("Error, expected one token in the comment received more.")

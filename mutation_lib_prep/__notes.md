@@ -11,6 +11,22 @@ zcat common_all_20180423.vcf.gz | perl -lane 'if (/^\#/) { print "$_"; } else { 
 
 
 ##### REDIportal annotations
+
+REDIportal v3 (hg38, about 15.7M A-to-I sites from GTEx and TCGA RNA-seq; D'Addabbo et al., NAR 2025):
+
+    curl -O https://rediportal.cloud.ba.infn.it/download/TABLE1_hg38_v3.txt.gz
+    rediportal_to_vcf.py --atlas TABLE1_hg38_v3.txt.gz --ref_fai ref_genome.fa.fai --out /dev/stdout \
+        | bcftools norm -c x -f ref_genome.fa -Oz -o RNAediting.library.vcf.gz
+    tabix -p vcf RNAediting.library.vcf.gz && bcftools index -c RNAediting.library.vcf.gz
+
+`bcftools norm -c x` drops atlas sites whose REF disagrees with the genome: 42,013 of 15,673,707 in
+the November 2025 file, 41,565 of them strand flips (T>C reported where the genome has A, or A>G
+where it has T). The VCF keeps the RNAEDIT tag and adds REDI_NSAMPLES (GTEx samples), REDI_NTCGA
+(TCGA samples) and REDI_TYPE (ALU / REP / NONREP), which the RNA-editing annotation step carries
+into the output when present.
+
+Earlier libraries (below) used the 2017 REDIportal release lifted over from hg19, plus RADAR and DARNED.
+
 For hg19, the dataset for REDIportal annotation was downloaded from http://srv00.recas.ba.infn.it/atlas/download.html 
 
 For hg38 conversion, we used [LiftOver](http://genome.ucsc.edu/cgi-bin/hgLiftOver)

@@ -16,9 +16,6 @@ CHR_INFO_DELIMITER = ";"
 
 # INFO features
 
-STR_FATHMM = "FATHMM"
-STR_CANCER = ["CANCER","PATHOGENIC"]
-STR_TISSUE = "TISSUE"
 
 
 # Thresholds
@@ -115,17 +112,34 @@ if args.str_input_file:
                 f_keep = True
             
 
-            ## ----------------------
-            ## Retain COSMIC entries
-                            
-            # Keep FATHMM = Cancer and FATHMM=PATHOGENIC
-            if(dict_info_tokens.get(STR_FATHMM, "") in STR_CANCER):
+            # clinvar: clinvar_sig   see: https://www.ncbi.nlm.nih.gov/clinvar/docs/clinsig/#clinsig_options_scv
+            # Germline classification. Keep Pathogenic / Likely_pathogenic, but not
+            # "Conflicting_classifications_of_pathogenicity", which a bare "pathogenic"
+            # search used to match.
+            CLINVAR_SIG="clinvar_sig"
+            str_clinvar_sig = dict_info_tokens.get(CLINVAR_SIG, "")
+            if (re.search(r"(^|[^a-z])(likely_)?pathogenic", str_clinvar_sig, re.I)
+                    and not re.search("conflicting", str_clinvar_sig, re.I)):
                 f_keep = True
 
-            # clinvar: clinvar_sig   see: https://www.ncbi.nlm.nih.gov/clinvar/docs/clinsig/#clinsig_options_scv
+            ## -----------------------------------------------------------------
+            ## Known cancer variants (OpenCRAVAT ClinVar somatic, CIViC, Cancer Hotspots)
 
-            CLINVAR_SIG="clinvar_sig"
-            if (CLINVAR_SIG in dict_info_tokens and re.search("pathogenic", dict_info_tokens.get(CLINVAR_SIG), re.I)):
+            # ClinVar oncogenicity: Oncogenic / Likely_oncogenic
+            if re.search(r"oncogenic", dict_info_tokens.get("clinvar_onc_classification", ""), re.I) \
+                    and not re.search(r"benign|uncertain|conflicting", dict_info_tokens.get("clinvar_onc_classification", ""), re.I):
+                f_keep = True
+
+            # ClinVar somatic clinical impact: Tier I (strong) or Tier II (potential)
+            if re.search(r"Tier_I(_|$)|Tier_II(_|$)", dict_info_tokens.get("clinvar_somatic_impact", "")):
+                f_keep = True
+
+            # CIViC: any curated variant
+            if dict_info_tokens.get("civic_id", "") not in ("", "."):
+                f_keep = True
+
+            # Cancer Hotspots (cancerhotspots.org): variant at a recurrent hotspot
+            if dict_info_tokens.get("cancer_hotspots_samples", "") not in ("", "."):
                 f_keep = True
 
                             
