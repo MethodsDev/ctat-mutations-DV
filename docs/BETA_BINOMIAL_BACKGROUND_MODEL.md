@@ -127,11 +127,16 @@ cells (distinct barcodes carrying the alt). Reads are indefensible -- one
 reverse-transcription or early-PCR error amplifies into many of them, and the test would read that
 as many independent confirmations. Molecules fix that one error event into one count.
 
-But molecules within a single cell are still not independent draws. They share a
-reverse-transcription event, an amplification history, that cell's allele-specific expression, and
-whatever else is locally wrong with that cell. Counting them as independent trials overstates the
-evidence, and overstated evidence makes tail probabilities too small in the direction that
-manufactures calls.
+Each molecule is its own reverse-transcription event, so molecules do not share an RT or PCR
+history; that is what the UMI collapse already removes. But molecules from one cell are still not
+independent observations of a mutation. A mutation is carried by a cell's genome, so a strongly
+expressing mutant cell yields many alt molecules from a single genotype. Cell-level effects --
+allele-specific expression, a cell with high RNA editing, a doublet or a contaminated barcode -- also
+put the same alt on many molecules of one cell. A UMI sequencing error can also split one molecule
+into two, carrying the same RT or PCR error into both (plausible, not measured here). Counting
+molecules as independent trials therefore overstates the evidence, and overstated evidence makes tail
+probabilities too small in the direction that manufactures calls. Counting cells asks what the test
+is meant to ask: how many cells carry the allele.
 
 Measured on this sample, that is not hypothetical: background positions average 1.00 alt molecules
 per alt-carrying cell, while tested candidates average 3.58. The molecule unit is therefore

@@ -22,8 +22,9 @@ Two modes, both producing the same table so one reader handles either:
            "never sequenced here".
 
 Counting unit. Three are reported: reads, MOLECULES (distinct cell barcode + UMI) and CELLS
-(distinct cell barcode). Molecules are the unit the error model is fitted and tested on, because
-PCR duplicates inflate read counts and would make the background look tighter than it is. When a
+(distinct cell barcode). Reads are not used for the test, because PCR duplicates inflate read counts
+and would make the background look tighter than it is. The error model's default unit is CELLS
+(cluster_betabinom.py / cluster_pon.py --unit); see docs/BETA_BINOMIAL_BACKGROUND_MODEL.md for why. When a
 read carries no barcode/UMI tag it counts as its own molecule and the shortfall is reported.
 
 SNVs only. Indels carry DeepVariant evidence alone.
@@ -59,10 +60,11 @@ COLUMNS = [
     "depth_reads", "depth_mol", "depth_cells",
     "alt_reads", "alt_mol", "alt_cells",
     # Per-cell capped molecule counts: at most N molecules are counted from any one cell, in the
-    # numerator AND the denominator, so the fraction stays interpretable. Molecules within a cell
-    # are not independent draws -- they share an RT event, an amplification history and that cell's
-    # allele-specific expression -- so uncapped counting treats one biological event amplified
-    # many times as many confirmations. Capping bounds what a single cell can assert.
+    # numerator AND the denominator, so the fraction stays interpretable. Each molecule is its own
+    # RT event, but molecules within a cell are not independent observations of a mutation: they
+    # come from one genotype and share that cell's allele-specific expression and any cell-level
+    # artefact -- so uncapped counting treats one cell's state, expressed many times, as many
+    # confirmations. Capping bounds what a single cell can assert.
     # cap 1 would be exactly (alt_cells, depth_cells); 2 and 3 sit between cells and molecules.
     #
     # Training and calling must use the SAME cap: fitting on uncapped depths and testing on capped
