@@ -800,12 +800,12 @@ task SortIndexBam {
         String base_name
         String docker
         Int preemptible
-        Int cpu = 4
+        Int cpu = 8
     }
 
     command <<<
         set -euo pipefail
-        samtools sort -@ ~{cpu} -m 1G -o "~{base_name}.sorted.bam" "~{input_bam}"
+        samtools sort -@ ~{cpu} -m 2G -T sorttmp -o "~{base_name}.sorted.bam" "~{input_bam}"
         samtools index -@ ~{cpu} "~{base_name}.sorted.bam"
     >>>
 
@@ -816,8 +816,8 @@ task SortIndexBam {
 
     runtime {
         cpu: cpu
-        memory: (cpu + 2) + "G"
-        disks: "local-disk " + ceil((size(input_bam, "GB") * 3) + 30) + " HDD"
+        memory: (cpu * 2 + 4) + "G"
+        disks: "local-disk " + ceil((size(input_bam, "GB") * 3) + 30) + " SSD"
         docker: docker
         preemptible: preemptible
     }
@@ -1491,14 +1491,25 @@ task NormalizeBam {
 
         set -euo pipefail
 
-        cmd="~{scripts_path}/normalize_bam_by_strand.py --input_bam ~{input_bam} --normalize_max_cov_level ~{max_coverage} ~{if use_bamsifter then "--use_bamsifter" else ""} --output_bam ~{output_bam_filename}"
-        comment="Normalized BAM by strand with max coverage ~{max_coverage} into ~{output_bam_filename}"
         pg_id="NormalizeBam_~{basename(output_bam_filename, ".bam")}"
 
-        ~{scripts_path}/normalize_bam_by_strand.py --input_bam ~{input_bam} \
-            --normalize_max_cov_level ~{max_coverage} \
-            ~{if use_bamsifter then "--use_bamsifter" else ""} \
-            --output_bam ~{output_bam_filename}
+        if [ "~{use_bamsifter}" == "true" ]; then
+            # Short reads: run bamsifter directly on the coordinate-sorted BAM.
+            # Splitting by strand first and merging afterwards tripled the
+            # runtime on 250M-read Illumina BAMs.
+            bamsifter_prog="~{scripts_path}/../plugins/bamsifter/bamsifter"
+            pg_name="bamsifter"
+            cmd="$bamsifter_prog -c ~{max_coverage} -o ~{output_bam_filename} ~{input_bam}"
+            comment="Normalized BAM with bamsifter to max coverage ~{max_coverage} into ~{output_bam_filename}"
+            $bamsifter_prog -c ~{max_coverage} -o ~{output_bam_filename} ~{input_bam}
+        else
+            pg_name="normalize_bam_by_strand.py"
+            cmd="~{scripts_path}/normalize_bam_by_strand.py --input_bam ~{input_bam} --normalize_max_cov_level ~{max_coverage} --output_bam ~{output_bam_filename}"
+            comment="Normalized BAM by strand with max coverage ~{max_coverage} into ~{output_bam_filename}"
+            ~{scripts_path}/normalize_bam_by_strand.py --input_bam ~{input_bam} \
+                --normalize_max_cov_level ~{max_coverage} \
+                --output_bam ~{output_bam_filename}
+        fi
 
         samtools view -H ~{output_bam_filename} > header.sam
 
@@ -1507,9 +1518,9 @@ task NormalizeBam {
         {
             cat header.sam
             if [ -n "${last_pg_id:-}" ]; then
-                printf '@PG\tID:%s\tPN:normalize_bam_by_strand.py\tPP:%s\tCL:%s\n' "$pg_id" "$last_pg_id" "$cmd"
+                printf '@PG\tID:%s\tPN:%s\tPP:%s\tCL:%s\n' "$pg_id" "$pg_name" "$last_pg_id" "$cmd"
             else
-                printf '@PG\tID:%s\tPN:normalize_bam_by_strand.py\tCL:%s\n' "$pg_id" "$cmd"
+                printf '@PG\tID:%s\tPN:%s\tCL:%s\n' "$pg_id" "$pg_name" "$cmd"
             fi
             printf '@CO\t%s\n' "$comment"
         } > header.with_provenance.sam
