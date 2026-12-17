@@ -114,6 +114,21 @@ workflow ctat_mutations_DV {
 
     Boolean vcf_input = defined(vcf)
 
+    # A BAM supplied without an index may be unsorted (e.g. STAR "Unsorted" output). Sort and index
+    # it once here: NormalizeBam, MarkDuplicates and DeepVariant all need a coordinate-sorted,
+    # indexed BAM, and NormalizeBam fails outright on unsorted input.
+    if (defined(bam) && !defined(bai)) {
+        call SortIndexBam {
+            input:
+                input_bam = select_first([bam]),
+                base_name = sample_id + ".input",
+                docker = docker,
+                preemptible = preemptible
+        }
+    }
+    File? bam_in = if defined(SortIndexBam.bam) then SortIndexBam.bam else bam
+    File? bai_in = if defined(SortIndexBam.bai) then SortIndexBam.bai else bai
+
     parameter_meta {
 
         fastq_left:{help:"One of the two paired RNAseq samples"}
@@ -231,7 +246,7 @@ workflow ctat_mutations_DV {
 
         call NormalizeBam {
             input:
-            input_bam = select_first([StarAlign.bam, mm2.bam, bam]),
+            input_bam = select_first([StarAlign.bam, mm2.bam, bam_in]),
             max_coverage = normalize_max_cov_level,
             use_bamsifter = !is_long_reads,
             scripts_path = scripts_path,
@@ -245,7 +260,7 @@ workflow ctat_mutations_DV {
     if(!vcf_input && !variant_ready_bam && (add_read_groups || (mark_duplicates && !is_long_reads))) {
         call AddOrReplaceReadGroups {
             input:
-                input_bam = select_first([NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam]),
+                input_bam = select_first([NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam_in]),
                 sample_id = sample_id,
                 base_name = sample_id + '.sorted',
                 sequencing_platform = "ILLUMINA",
@@ -257,7 +272,7 @@ workflow ctat_mutations_DV {
     if(!vcf_input && !variant_ready_bam && mark_duplicates && !is_long_reads ) {
         call MarkDuplicates {
             input:
-                input_bam = select_first([AddOrReplaceReadGroups.bam, NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam]),
+                input_bam = select_first([AddOrReplaceReadGroups.bam, NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam_in]),
                 base_name = sample_id + ".dedupped",
                 memory = mark_duplicates_memory,
                 docker = docker,
@@ -288,8 +303,8 @@ workflow ctat_mutations_DV {
         if (is_long_reads) {
             call SplitNCigarLongReads {
                 input:
-                input_bam = select_first([MarkDuplicates.bam, NormalizeBam.output_bam, mm2.bam, bam]),
-                input_bam_index = select_first([MarkDuplicates.bai, NormalizeBam.output_bai, mm2.bai, bai]),
+                input_bam = select_first([MarkDuplicates.bam, NormalizeBam.output_bam, mm2.bam, bam_in]),
+                input_bam_index = select_first([MarkDuplicates.bai, NormalizeBam.output_bai, mm2.bai, bai_in]),
                 cell_barcode_bam_tag = cell_barcode_bam_tag,
                 umi_bam_tag = umi_bam_tag,
                 scripts_path = scripts_path,
@@ -364,8 +379,8 @@ workflow ctat_mutations_DV {
         # Determine BAM for variant calling based on read type and preprocessing
         # For Illumina: MarkDuplicates -> DeepVariant (no SplitNCigarReads needed)
         # For PacBio: SplitNCigarLongReads -> DeepVariant
-        File bam_for_variant_calls = select_first([SplitReads.ref_bam, SplitNCigarLongReads.bam, MarkDuplicates.bam, NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam])
-        File bai_for_variant_calls = select_first([SplitReads.ref_bai, SplitNCigarLongReads.bai, MarkDuplicates.bai, NormalizeBam.output_bai, StarAlign.bai, mm2.bai, bai])
+        File bam_for_variant_calls = select_first([SplitReads.ref_bam, SplitNCigarLongReads.bam, MarkDuplicates.bam, NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam_in])
+        File bai_for_variant_calls = select_first([SplitReads.ref_bai, SplitNCigarLongReads.bai, MarkDuplicates.bai, NormalizeBam.output_bai, StarAlign.bai, mm2.bai, bai_in])
 
         # DeepVariant variant calling (run_deepvariant handles sharding internally)
         if (!deepvariant_use_gpu) {
@@ -432,10 +447,10 @@ workflow ctat_mutations_DV {
 
      File pass_vcf = select_first([FilterPassVariants.vcf, variant_vcf])
      File pass_vcf_index = select_first([FilterPassVariants.vcf_index, variant_vcf_index])
-     File realigned_bam = select_first([bam_for_variant_calls, bam])
-     File realigned_bai = select_first([bai_for_variant_calls, bai])
-     File pass_read_eval_bam = select_first([SplitReads.ref_bam, SplitNCigarLongReads.bam, MarkDuplicates.bam, NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam])
-     File pass_read_eval_bai = select_first([SplitReads.ref_bai, SplitNCigarLongReads.bai, MarkDuplicates.bai, NormalizeBam.output_bai, StarAlign.bai, mm2.bai, bai])
+     File realigned_bam = select_first([bam_for_variant_calls, bam_in])
+     File realigned_bai = select_first([bai_for_variant_calls, bai_in])
+     File pass_read_eval_bam = select_first([SplitReads.ref_bam, SplitNCigarLongReads.bam, MarkDuplicates.bam, NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam_in])
+     File pass_read_eval_bai = select_first([SplitReads.ref_bai, SplitNCigarLongReads.bai, MarkDuplicates.bai, NormalizeBam.output_bai, StarAlign.bai, mm2.bai, bai_in])
 
      if(!vcf_input || defined(bam)) {
         call StageVariantReadyBam {
@@ -505,8 +520,8 @@ workflow ctat_mutations_DV {
                         ref_fasta = ref_fasta,
                         ref_fasta_index = ref_fasta_index,
                         ref_bed = select_first([ref_bed]),
-                        bam=select_first([MarkDuplicates.bam, NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam]),
-                        bai=select_first([MarkDuplicates.bai, NormalizeBam.output_bai, StarAlign.bai, mm2.bai, bai]),
+                        bam=select_first([MarkDuplicates.bam, NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam_in]),
+                        bai=select_first([MarkDuplicates.bai, NormalizeBam.output_bai, StarAlign.bai, mm2.bai, bai_in]),
                         docker = docker,
                         preemptible = preemptible
                 }
@@ -779,6 +794,35 @@ task MarkDuplicates {
 
 }
 
+task SortIndexBam {
+    input {
+        File input_bam
+        String base_name
+        String docker
+        Int preemptible
+        Int cpu = 4
+    }
+
+    command <<<
+        set -euo pipefail
+        samtools sort -@ ~{cpu} -m 1G -o "~{base_name}.sorted.bam" "~{input_bam}"
+        samtools index -@ ~{cpu} "~{base_name}.sorted.bam"
+    >>>
+
+    output {
+        File bam = "~{base_name}.sorted.bam"
+        File bai = "~{base_name}.sorted.bam.bai"
+    }
+
+    runtime {
+        cpu: cpu
+        memory: (cpu + 2) + "G"
+        disks: "local-disk " + ceil((size(input_bam, "GB") * 3) + 30) + " HDD"
+        docker: docker
+        preemptible: preemptible
+    }
+}
+
 task AddOrReplaceReadGroups {
     input {
         File input_bam
@@ -801,7 +845,10 @@ task AddOrReplaceReadGroups {
         RGLB=library \
         RGPL=~{sequencing_platform} \
         RGPU=machine \
-        RGSM=~{unique_id}
+        RGSM=~{unique_id} \
+        VALIDATION_STRINGENCY=LENIENT
+        # LENIENT: STAR-Fusion BAMs carry "@RG ID:GRPundef" with no SM tag, which htsjdk refuses to
+        # parse under the default STRICT. This tool replaces every read group anyway.
 
         samtools index "~{base_name}.sorted.bam"
     >>>
