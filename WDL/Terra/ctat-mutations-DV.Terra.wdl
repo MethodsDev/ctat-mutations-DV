@@ -60,6 +60,8 @@ workflow ctat_mutations_Terra {
     Int normalize_max_cov_level = 1000
     Int preemptible = 2  # preemptible attempts per task before falling back to a regular VM; 0 disables
     Ctat_mutations_config pipe_inputs_config
+    File? pon_vcf        # panel of normals matching the sequencing technology; annotation only
+    File? pon_vcf_index
 
     # annotation toggles
     Boolean incl_snpEff = true
@@ -106,6 +108,8 @@ workflow ctat_mutations_Terra {
       gnomad_vcf_index = pipe_inputs_config.gnomad_vcf_index,
       alphamissense_vcf = pipe_inputs_config.alphamissense_vcf,
       alphamissense_vcf_index = pipe_inputs_config.alphamissense_vcf_index,
+      pon_vcf = pon_vcf,
+      pon_vcf_index = pon_vcf_index,
       ref_splice_adj_regions_bed = pipe_inputs_config.ref_splice_adj_regions_bed,
       repeat_mask_bed = pipe_inputs_config.repeat_mask_bed,
       rna_editing_vcf = pipe_inputs_config.rna_editing_vcf,

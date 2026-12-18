@@ -53,6 +53,50 @@ def is_in_path(path):
     return True
 
 
+PON_PANELS = ("illumina_bulk", "bulk_kinnex", "sc_kinnex_10x")
+
+
+def select_pon(pon, pon_dir, genome_version, is_long_reads, is_single_cells):
+    """Return the path of the panel of normals to annotate with, or None.
+
+    pon is auto, none, one of PON_PANELS, or the path of a bgzipped, indexed VCF. Installed panels are
+    <pon_dir>/ctat_dv_pon.<panel>.<genome_version>.v<N>/recurrence_sites.vcf.gz; the highest N is used.
+    With auto, a missing panel is a warning. A panel that was asked for by name or path must exist."""
+    if pon == "none":
+        return None
+    if pon not in PON_PANELS + ("auto",):
+        path = os.path.abspath(pon)
+        if not os.path.isfile(path):
+            exit("--pon {}: not auto, none, {}, or an existing VCF file".format(pon, ", ".join(PON_PANELS)))
+        if not os.path.isfile(path + ".tbi"):
+            exit("--pon {}: must be bgzipped and have a .tbi index".format(path))
+        return path
+
+    panel = pon
+    if pon == "auto":
+        if is_single_cells and not is_long_reads:
+            logger.info("PoN: no panel for single-cell short reads; skipping PoN annotation")
+            return None
+        panel = ("sc_kinnex_10x" if is_single_cells else "bulk_kinnex") if is_long_reads else "illumina_bulk"
+
+    found = []
+    prefix = "ctat_dv_pon.{}.{}.v".format(panel, genome_version)
+    for name in os.listdir(pon_dir) if os.path.isdir(pon_dir) else []:
+        path = os.path.join(pon_dir, name, "recurrence_sites.vcf.gz")
+        version = name[len(prefix):]
+        if name.startswith(prefix) and version.isdigit() and os.path.isfile(path) and os.path.isfile(path + ".tbi"):
+            found.append((int(version), path))
+    if not found:
+        msg = "no {} panel of normals for {} in {}".format(panel, genome_version, pon_dir)
+        if pon != "auto":
+            exit("--pon {}: {}".format(pon, msg))
+        logger.warning(msg + "; skipping PoN annotation. Update the CTAT mutation lib to get it")
+        return None
+    path = max(found)[1]
+    logger.info("PoN: annotating with {}".format(os.path.basename(os.path.dirname(path))))
+    return path
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Performs mutation detection in RNA-Seq"
@@ -204,6 +248,15 @@ def main():
         "--umi_bam_tag",
         default="XM",
         help="BAM tag containing the UMI for single-cell mode",
+    )
+
+    parser.add_argument(
+        "--pon",
+        default="auto",
+        help="panel of normals: adds PON_N and PON_N_LOWVAF to the annotated VCF, filters nothing. "
+        "auto (default) picks the panel in the CTAT mutation lib that matches --is_long_reads and "
+        "--is_single_cells. Or name one ({}), give your own bgzipped, indexed VCF, or none. "
+        "Use none for long reads that are not PacBio Kinnex.".format(", ".join(PON_PANELS)),
     )
 
     # parser.add_argument(
@@ -383,6 +436,14 @@ def main():
     if genome_version == "hg38" and os.path.exists(alphamissense_vcf):
         input_json["alphamissense_vcf"] = alphamissense_vcf
         input_json["alphamissense_vcf_index"] = alphamissense_vcf + ".tbi"
+
+    if not (args.no_annotate_variants or filter_ready_vcf):
+        pon_vcf = select_pon(args.pon, os.path.join(ctat_mutation_lib_path, "pon"), genome_version,
+                             args.is_long_reads, args.is_single_cells)
+        if pon_vcf is not None:
+            input_json["pon_vcf"] = pon_vcf
+            input_json["pon_vcf_index"] = pon_vcf + ".tbi"
+
     input_json["rna_editing_vcf"] = rna_editing_vcf
     input_json["rna_editing_vcf_index"] = rna_editing_vcf_index
     input_json["repeat_mask_bed"] = repeat_mask_bed

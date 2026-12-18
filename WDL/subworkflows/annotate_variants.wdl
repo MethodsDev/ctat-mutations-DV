@@ -19,6 +19,7 @@ workflow annotate_variants_wf {
         Boolean incl_homopolymers = true
         Boolean incl_splice_dist = true
         Boolean incl_alphamissense = true  # runs only when alphamissense_vcf is provided
+        Boolean incl_pon = true  # runs only when pon_vcf is provided
 
         Boolean incl_cravat = true  # OpenCRAVAT (open-cravat 3.x, offline); runs only when the cravat_v3 module library (cravat_lib_dir or cravat_lib_tar_gz) is provided
 
@@ -30,6 +31,9 @@ workflow annotate_variants_wf {
 
         File? alphamissense_vcf
         File? alphamissense_vcf_index
+
+        File? pon_vcf
+        File? pon_vcf_index
 
         File? rna_editing_vcf
         File? rna_editing_vcf_index
@@ -74,6 +78,9 @@ workflow annotate_variants_wf {
 
         alphamissense_vcf:{help:"AlphaMissense sites VCF (AM_SCORE, AM_CLASS, AM_PROTEIN, AM_TRANSCRIPT); see mutation_lib_prep/alphamissense_to_vcf.py"}
         alphamissense_vcf_index:{help:"AlphaMissense VCF index"}
+
+        pon_vcf:{help:"Panel of normals sites VCF (PON_N, PON_N_LOWVAF) for this sequencing technology. Adds annotations only; filters nothing."}
+        pon_vcf_index:{help:"Panel of normals VCF index"}
 
         rna_editing_vcf:{help:"RNA editing VCF file"}
         rna_editing_vcf_index:{help:"RNA editing VCF index"}
@@ -238,12 +245,34 @@ workflow annotate_variants_wf {
     }
 
 
+    if (incl_pon && defined(pon_vcf) && ! defined(ExistingAnnots.pon_done) ) {
+
+        # Panels from the CTAT mutation lib are all called recurrence_sites.vcf.gz, so the panel is
+        # named by its directory; any other file is named by itself. Worked out here because inside
+        # the task the file has been localized and its original directory is gone.
+        String pon_path = select_first([pon_vcf])
+        String pon_name = sub(sub(pon_path, "/recurrence_sites\\.vcf\\.gz$", ""), "^.*/", "")
+
+        call annotate_pon {
+            input:
+                input_vcf = select_first([annotate_alphamissense.vcf, annotate_splice_distance.vcf, annotate_homopolymers_n_entropy.vcf, annotate_repeats.vcf, annotate_RNA_editing.vcf, annotate_gnomad.vcf, annotate_dbsnp.vcf, snpEff.vcf, left_norm_vcf.vcf, input_vcf]),
+                input_vcf_index = select_first([annotate_alphamissense.vcf_index, annotate_splice_distance.vcf_index, annotate_homopolymers_n_entropy.vcf_index, annotate_repeats.vcf_index, annotate_RNA_editing.vcf_index, annotate_gnomad.vcf_index, annotate_dbsnp.vcf_index, snpEff.vcf_index, left_norm_vcf.vcf_index, input_vcf_index]),
+                pon_vcf = select_first([pon_vcf]),
+                pon_vcf_index = select_first([pon_vcf_index]),
+                pon_name = pon_name,
+                base_name = base_name,
+                docker = docker,
+                preemptible = preemptible
+        }
+    }
+
+
     if (incl_cravat && (defined(cravat_lib_tar_gz) || defined(cravat_lib_dir)) && ! defined(ExistingAnnots.CRAVAT_done) ) {
          
         call open_cravat {
             input:
-                input_vcf = select_first([annotate_alphamissense.vcf, annotate_splice_distance.vcf, annotate_homopolymers_n_entropy.vcf, annotate_repeats.vcf, annotate_RNA_editing.vcf, annotate_gnomad.vcf, annotate_dbsnp.vcf, snpEff.vcf, left_norm_vcf.vcf, input_vcf]),
-                input_vcf_index = select_first([annotate_alphamissense.vcf_index, annotate_splice_distance.vcf_index, annotate_homopolymers_n_entropy.vcf_index, annotate_repeats.vcf_index, annotate_RNA_editing.vcf_index, annotate_gnomad.vcf_index, annotate_dbsnp.vcf_index, snpEff.vcf_index, left_norm_vcf.vcf_index, input_vcf_index]),
+                input_vcf = select_first([annotate_pon.vcf, annotate_alphamissense.vcf, annotate_splice_distance.vcf, annotate_homopolymers_n_entropy.vcf, annotate_repeats.vcf, annotate_RNA_editing.vcf, annotate_gnomad.vcf, annotate_dbsnp.vcf, snpEff.vcf, left_norm_vcf.vcf, input_vcf]),
+                input_vcf_index = select_first([annotate_pon.vcf_index, annotate_alphamissense.vcf_index, annotate_splice_distance.vcf_index, annotate_homopolymers_n_entropy.vcf_index, annotate_repeats.vcf_index, annotate_RNA_editing.vcf_index, annotate_gnomad.vcf_index, annotate_dbsnp.vcf_index, snpEff.vcf_index, left_norm_vcf.vcf_index, input_vcf_index]),
                 cravat_lib_tar_gz = cravat_lib_tar_gz,
                 cravat_lib_dir = cravat_lib_dir,
                 genome_version = select_first([genome_version]),
@@ -258,8 +287,8 @@ workflow annotate_variants_wf {
 
     call rename_vcf {
         input:
-            input_vcf = select_first([open_cravat.vcf, annotate_alphamissense.vcf, annotate_splice_distance.vcf, annotate_homopolymers_n_entropy.vcf, annotate_repeats.vcf, annotate_RNA_editing.vcf, annotate_gnomad.vcf, annotate_dbsnp.vcf, snpEff.vcf, left_norm_vcf.vcf, input_vcf]),
-            input_vcf_index = select_first([open_cravat.vcf_index, annotate_alphamissense.vcf_index, annotate_splice_distance.vcf_index, annotate_homopolymers_n_entropy.vcf_index, annotate_repeats.vcf_index, annotate_RNA_editing.vcf_index, annotate_gnomad.vcf_index, annotate_dbsnp.vcf_index, snpEff.vcf_index, left_norm_vcf.vcf_index, input_vcf_index]),
+            input_vcf = select_first([open_cravat.vcf, annotate_pon.vcf, annotate_alphamissense.vcf, annotate_splice_distance.vcf, annotate_homopolymers_n_entropy.vcf, annotate_repeats.vcf, annotate_RNA_editing.vcf, annotate_gnomad.vcf, annotate_dbsnp.vcf, snpEff.vcf, left_norm_vcf.vcf, input_vcf]),
+            input_vcf_index = select_first([open_cravat.vcf_index, annotate_pon.vcf_index, annotate_alphamissense.vcf_index, annotate_splice_distance.vcf_index, annotate_homopolymers_n_entropy.vcf_index, annotate_repeats.vcf_index, annotate_RNA_editing.vcf_index, annotate_gnomad.vcf_index, annotate_dbsnp.vcf_index, snpEff.vcf_index, left_norm_vcf.vcf_index, input_vcf_index]),
             base_name = base_name,
             docker=docker,
             preemptible=preemptible
@@ -525,6 +554,55 @@ task annotate_alphamissense {
     }
 }
 
+
+task annotate_pon {
+
+    input {
+        File input_vcf
+        File input_vcf_index
+        File pon_vcf
+        File pon_vcf_index
+        String pon_name
+        String base_name
+
+        String docker
+        Int preemptible
+        Int cpu = 1
+        Int disk = ceil((size(input_vcf, "GB") * 3) + size(pon_vcf, "GB") + 20)
+    }
+
+    command <<<
+        set -ex
+
+        echo "####### Annotate panel of normals ########"
+
+        # Exact allele match (CHROM, POS, REF, ALT). Annotation only: no variant is removed.
+        echo '##ctat_mutations_DV_PoN=~{pon_name}' > pon.hdr
+
+        bcftools annotate \
+            --output-type z \
+            --annotations ~{pon_vcf} \
+            --columns "INFO/PON_N,INFO/PON_N_LOWVAF" \
+            --header-lines pon.hdr \
+            --output ~{base_name}.pon.vcf.gz \
+            ~{input_vcf}
+
+        tabix ~{base_name}.pon.vcf.gz
+    >>>
+
+    output {
+        File vcf = "~{base_name}.pon.vcf.gz"
+        File vcf_index = "~{base_name}.pon.vcf.gz.tbi"
+    }
+
+    runtime {
+        disks: "local-disk " + disk + " HDD"
+        docker: docker
+        memory: "4G"
+        preemptible: preemptible
+        cpu : cpu
+    }
+}
 
 task annotate_RNA_editing {
 
@@ -954,6 +1032,9 @@ task examine_existing_annotations {
         if re.search("##INFO=<ID=AM_SCORE,", header) is not None:
             checkpoints.append("alphamissense.done")
 
+        if re.search("##INFO=<ID=PON_N,", header) is not None:
+            checkpoints.append("pon.done")
+
         if re.search("##INFO=<ID=chasmplus_pval,", header) is not None and re.search("##INFO=<ID=vest_pval,", header) is not None:
             checkpoints.append("CRAVAT.done")
 
@@ -985,6 +1066,7 @@ task examine_existing_annotations {
         File? homopolymer_done = "homopolymer.done"
         File? splice_dist_done = "splice_dist.done"
         File? alphamissense_done = "alphamissense.done"
+        File? pon_done = "pon.done"
         File? CRAVAT_done = "CRAVAT.done"
 
     }

@@ -71,8 +71,9 @@ workflow ctat_mutations_DV_cluster_guided {
         # BED of HLA / MHC / IG / TR loci, 4th column a tag, written to INFO/IMMUNE_LOCUS.
         File? immune_loci_bed
 
-        # Recurrence panel of normals from build_recurrence_pon.py, bgzipped and indexed. Its
-        # PON_N and PON_N_LOWVAF counts are added to INFO; nothing is filtered.
+        # Panel of normals, bgzipped and indexed; for single-cell Kinnex data, the CTAT mutation lib's
+        # pon/ctat_dv_pon.sc_kinnex_10x.hg38.v<N>/recurrence_sites.vcf.gz. Its PON_N and
+        # PON_N_LOWVAF counts are added to INFO; nothing is filtered.
         File? pon_vcf
         File? pon_vcf_index
 
@@ -146,6 +147,8 @@ workflow ctat_mutations_DV_cluster_guided {
             gnomad_vcf_index = gnomad_vcf_index,
             alphamissense_vcf = alphamissense_vcf,
             alphamissense_vcf_index = alphamissense_vcf_index,
+            pon_vcf = pon_vcf,
+            pon_vcf_index = pon_vcf_index,
             cravat_lib_tar_gz = cravat_lib_tar_gz,
             cravat_lib_dir = cravat_lib_dir,
             rna_editing_vcf = rna_editing_vcf,
@@ -296,6 +299,8 @@ workflow ctat_mutations_DV_cluster_guided {
             gnomad_vcf_index = gnomad_vcf_index,
             alphamissense_vcf = alphamissense_vcf,
             alphamissense_vcf_index = alphamissense_vcf_index,
+            pon_vcf = pon_vcf,
+            pon_vcf_index = pon_vcf_index,
             cravat_lib_tar_gz = cravat_lib_tar_gz,
             cravat_lib_dir = cravat_lib_dir,
             rna_editing_vcf = rna_editing_vcf,
@@ -308,18 +313,6 @@ workflow ctat_mutations_DV_cluster_guided {
             plugins_path = plugins_path,
             cpu = variant_annotation_cpu,
             preemptible = preemptible
-    }
-
-    if (defined(pon_vcf)) {
-        call AnnotatePoN {
-            input:
-                sites_vcf = AnnotateUnion.vcf,
-                pon_vcf = select_first([pon_vcf]),
-                pon_vcf_index = select_first([pon_vcf_index]),
-                sample_id = sample_id,
-                docker = docker,
-                preemptible = preemptible
-        }
     }
 
     # ----------------------------------------------------------------- re-measurement
@@ -421,7 +414,7 @@ workflow ctat_mutations_DV_cluster_guided {
             pooled_dv_vcf = FullSample.deepvariant_vcf,
             cluster_names = cluster_name,
             cluster_dv_vcfs = ClusterArm.deepvariant_vcf,
-            annotated_sites_vcf = select_first([AnnotatePoN.vcf, AnnotateUnion.vcf]),
+            annotated_sites_vcf = AnnotateUnion.vcf,
             immune_loci_bed = immune_loci_bed,
             alu_bed = repeat_mask_bed,
             alpha_level = alpha_level,
@@ -446,7 +439,7 @@ workflow ctat_mutations_DV_cluster_guided {
 
         # the pieces, kept so detection can be redone at other thresholds without recalling
         File union_sites_vcf = BuildUnionSites.sites_vcf
-        File annotated_union_vcf = select_first([AnnotatePoN.vcf, AnnotateUnion.vcf])
+        File annotated_union_vcf = AnnotateUnion.vcf
         File background_model_params = FitBackgroundModel.params
         Array[File] calibration_qc = CalibrationCheck.qc_json
         Array[File] per_cluster_vcfs = ClusterArm.deepvariant_vcf
@@ -729,39 +722,6 @@ task BuildUnionSites {
     runtime {
         docker: docker
         memory: memory + " GB"
-        disks: "local-disk 50 HDD"
-        preemptible: preemptible
-    }
-}
-
-
-task AnnotatePoN {
-    input {
-        File sites_vcf
-        File pon_vcf
-        File pon_vcf_index
-        String sample_id
-        String docker
-        Int preemptible
-    }
-
-    command <<<
-        set -ex
-        cp ~{sites_vcf} sites.vcf.gz
-        bcftools index -t -f sites.vcf.gz
-        bcftools annotate -a ~{pon_vcf} -c INFO/PON_N,INFO/PON_N_LOWVAF \
-            -Oz -o ~{sample_id}.cluster_union.pon.vcf.gz sites.vcf.gz
-        bcftools index -t ~{sample_id}.cluster_union.pon.vcf.gz
-    >>>
-
-    output {
-        File vcf = "~{sample_id}.cluster_union.pon.vcf.gz"
-        File vcf_index = "~{sample_id}.cluster_union.pon.vcf.gz.tbi"
-    }
-
-    runtime {
-        docker: docker
-        memory: "4 GB"
         disks: "local-disk 50 HDD"
         preemptible: preemptible
     }

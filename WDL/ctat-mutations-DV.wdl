@@ -36,6 +36,11 @@ workflow ctat_mutations_DV {
         File? alphamissense_vcf
         File? alphamissense_vcf_index
 
+        # Panel of normals matching the sequencing technology. Adds PON_N and PON_N_LOWVAF to INFO;
+        # filters nothing. The ctat-mutations-DV command and the Terra hg38 workflow choose it.
+        File? pon_vcf
+        File? pon_vcf_index
+
         File? rna_editing_vcf
         File? rna_editing_vcf_index
 
@@ -464,6 +469,8 @@ workflow ctat_mutations_DV {
                     gnomad_vcf_index=gnomad_vcf_index,
                     alphamissense_vcf=alphamissense_vcf,
                     alphamissense_vcf_index=alphamissense_vcf_index,
+                    pon_vcf=pon_vcf,
+                    pon_vcf_index=pon_vcf_index,
                     rna_editing_vcf=rna_editing_vcf,
                     rna_editing_vcf_index=rna_editing_vcf_index,
                     repeat_mask_bed=repeat_mask_bed,
@@ -482,6 +489,7 @@ workflow ctat_mutations_DV {
                     incl_homopolymers = annotate_variants && incl_homopolymers,
                     incl_splice_dist = annotate_variants && incl_splice_dist,
                     incl_alphamissense = annotate_variants && incl_alphamissense,
+                    incl_pon = annotate_variants,
                     incl_cravat = annotate_variants && incl_cravat
             }
 

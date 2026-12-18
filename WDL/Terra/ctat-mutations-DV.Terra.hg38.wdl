@@ -37,6 +37,14 @@ workflow ctat_mutations_DV_Terra_hg38 {
     Boolean incl_splice_dist = true
     Boolean incl_alphamissense = true
     Boolean incl_cravat = true
+
+    # Panel of normals: adds PON_N and PON_N_LOWVAF to the annotated VCF; filters nothing.
+    # auto picks the panel from is_long_reads and singlecell_mode. Or name one: illumina_bulk,
+    # bulk_kinnex, sc_kinnex_10x; or none. Use none for long reads that are not PacBio Kinnex.
+    # pon_vcf (with pon_vcf_index) overrides this with a panel of your own.
+    String pon = "auto"
+    File? pon_vcf
+    File? pon_vcf_index
   
 
 	String gs_base_url = "gs://mdl-ctat-genome-libs/__genome_libs_StarFv1.10/GRCh38_gencode_v22_CTAT_lib_Mar012021.plug-n-play"
@@ -67,6 +75,24 @@ workflow ctat_mutations_DV_Terra_hg38 {
   }
   
 
+  # Current panel for each technology. An unrecognized name fails here, on the map lookup.
+  Map[String, String] pon_bundles = {
+    "illumina_bulk" : "ctat_dv_pon.illumina_bulk.hg38.v2",
+    "bulk_kinnex" : "ctat_dv_pon.bulk_kinnex.hg38.v2",
+    "sc_kinnex_10x" : "ctat_dv_pon.sc_kinnex_10x.hg38.v3"
+  }
+  # There is no panel for single-cell short reads.
+  String pon_auto = if is_long_reads then (if singlecell_mode then "sc_kinnex_10x" else "bulk_kinnex")
+                    else (if singlecell_mode then "none" else "illumina_bulk")
+  String pon_choice = if pon == "auto" then pon_auto else pon
+
+  if (!defined(pon_vcf) && pon_choice != "none") {
+    File pon_lib_vcf = gs_base_url + "/ctat_mutation_lib/pon/" + pon_bundles[pon_choice] + "/recurrence_sites.vcf.gz"
+    File pon_lib_vcf_index = pon_lib_vcf + ".tbi"
+  }
+  File? pon_vcf_use = if defined(pon_vcf) then pon_vcf else pon_lib_vcf
+  File? pon_vcf_index_use = if defined(pon_vcf) then pon_vcf_index else pon_lib_vcf_index
+
   call CTAT_Mutations_Terra.ctat_mutations_Terra as CM_Terra_wf {
 
     input:
@@ -87,6 +113,8 @@ workflow ctat_mutations_DV_Terra_hg38 {
       normalize_max_cov_level = normalize_max_cov_level,
       is_long_reads = is_long_reads,
       pipe_inputs_config = pipe_inputs_config,
+      pon_vcf = pon_vcf_use,
+      pon_vcf_index = pon_vcf_index_use,
       preemptible = preemptible,
 
       incl_snpEff = incl_snpEff,
