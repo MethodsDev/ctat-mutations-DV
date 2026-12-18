@@ -14,15 +14,15 @@ logger = logging.getLogger(__name__)
 
 
 def is_top_strand(read):
-    """Strand group of the sequenced fragment, not of the individual alignment.
+    """Transcribed strand of the sequenced fragment, not the orientation of the individual alignment.
 
-    The mates of a proper pair align in opposite orientations, so read 2 is flipped to keep both
-    mates of a fragment, and all fragments of one transcript strand, in the same file. For pairs,
-    'top' is therefore the strand read 1 aligns to: the transcribed strand in FR-stranded libraries
-    and its opposite in RF (dUTP) ones. Only the grouping matters for coverage capping. Single-end
-    and long reads use the alignment strand.
+    The mates of a proper pair align in opposite orientations, so one is flipped to keep both mates
+    of a fragment in the same file. Pairs are taken as RF (dUTP, e.g. Illumina TruSeq stranded):
+    read 2 aligns in the direction of transcription and read 1 opposite to it. An FR library gets the
+    same two groups with the file names swapped, which does not matter for coverage capping.
+    Single-end and long reads use the alignment strand.
     """
-    if read.is_paired and read.is_read2:
+    if read.is_paired and read.is_read1:
         return read.is_reverse
     return not read.is_reverse
 
