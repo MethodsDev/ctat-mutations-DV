@@ -107,7 +107,7 @@ workflow ctat_mutations_DV {
         String plugins_path = "/usr/local/src/ctat-mutations/plugins"
         String scripts_path = "/usr/local/src/ctat-mutations/src"
 
-        Float mark_duplicates_memory = 16
+        Float mark_duplicates_memory = 24
         Float split_n_cigar_reads_memory = 32
 
     }
@@ -764,7 +764,9 @@ task MarkDuplicates {
         Float memory
         Int preemptible
     }
-    Int command_mem = ceil(memory*1000 - 500)
+    # Leave ~15% of the container for JVM overhead; heap = memory - 0.5G
+    # got the container OOM-killed (exit 137) on 250M-read Illumina BAMs.
+    Int command_mem = floor(memory*1000*0.85)
 
     command <<<
         set -e
