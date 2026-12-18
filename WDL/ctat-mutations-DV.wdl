@@ -75,6 +75,7 @@ workflow ctat_mutations_DV {
 
         Boolean normalize_bam = true
         Int normalize_max_cov_level = 1000
+        Boolean normalize_by_strand = true
 
         # DeepVariant configuration
         # Using v1.10.0 with run_deepvariant wrapper (handles make_examples/call_variants/postprocess_variants internally)
@@ -187,6 +188,7 @@ workflow ctat_mutations_DV {
         output_unmapped_reads:{help:"Whether to output unmapped reads from STAR"}
         variant_annotation_cpu:{help:"Number of CPUs for variant annotation task"}
         normalize_max_cov_level:{help:"Maximum per-strand coverage level used during BAM normalization"}
+        normalize_by_strand:{help:"Cap coverage separately on each transcribed strand (default). Set false to run bamsifter on the whole sorted BAM: faster on large short-read BAMs, but on stranded libraries antisense reads can be dropped where sense coverage is high. Long reads are always capped per strand."}
 
         plugins_path:{help:"Path to plugins"}
         scripts_path:{help:"Path to scripts"}
@@ -249,6 +251,7 @@ workflow ctat_mutations_DV {
             input_bam = select_first([StarAlign.bam, mm2.bam, bam_in]),
             max_coverage = normalize_max_cov_level,
             use_bamsifter = !is_long_reads,
+            split_by_strand = normalize_by_strand,
             scripts_path = scripts_path,
             docker = docker,
             preemptible = preemptible
@@ -1482,6 +1485,7 @@ task NormalizeBam {
         File input_bam
         Int max_coverage = 1000
         Boolean use_bamsifter = false
+        Boolean split_by_strand = true
         String scripts_path
         String docker
         Int preemptible
@@ -1495,10 +1499,10 @@ task NormalizeBam {
 
         pg_id="NormalizeBam_~{basename(output_bam_filename, ".bam")}"
 
-        if [ "~{use_bamsifter}" == "true" ]; then
-            # Short reads: run bamsifter directly on the coordinate-sorted BAM.
-            # Splitting by strand first and merging afterwards tripled the
-            # runtime on 250M-read Illumina BAMs.
+        if [ "~{use_bamsifter}" == "true" ] && [ "~{split_by_strand}" == "false" ]; then
+            # Short reads without the strand split: run bamsifter directly on
+            # the coordinate-sorted BAM. On 250M-read Illumina BAMs the strand
+            # split and merge took longer than bamsifter itself.
             bamsifter_prog="~{scripts_path}/../plugins/bamsifter/bamsifter"
             pg_name="bamsifter"
             cmd="$bamsifter_prog -c ~{max_coverage} -o ~{output_bam_filename} ~{input_bam}"
@@ -1506,10 +1510,11 @@ task NormalizeBam {
             $bamsifter_prog -c ~{max_coverage} -o ~{output_bam_filename} ~{input_bam}
         else
             pg_name="normalize_bam_by_strand.py"
-            cmd="~{scripts_path}/normalize_bam_by_strand.py --input_bam ~{input_bam} --normalize_max_cov_level ~{max_coverage} --output_bam ~{output_bam_filename}"
+            cmd="~{scripts_path}/normalize_bam_by_strand.py --input_bam ~{input_bam} --normalize_max_cov_level ~{max_coverage} ~{if use_bamsifter then "--use_bamsifter" else ""} --output_bam ~{output_bam_filename}"
             comment="Normalized BAM by strand with max coverage ~{max_coverage} into ~{output_bam_filename}"
             ~{scripts_path}/normalize_bam_by_strand.py --input_bam ~{input_bam} \
                 --normalize_max_cov_level ~{max_coverage} \
+                ~{if use_bamsifter then "--use_bamsifter" else ""} \
                 --output_bam ~{output_bam_filename}
         fi
 
