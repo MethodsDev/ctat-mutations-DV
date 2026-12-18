@@ -13,6 +13,20 @@ logger = logging.getLogger(__name__)
 
 
 
+def is_top_strand(read):
+    """Strand group of the sequenced fragment, not of the individual alignment.
+
+    The mates of a proper pair align in opposite orientations, so read 2 is flipped to keep both
+    mates of a fragment, and all fragments of one transcript strand, in the same file. For pairs,
+    'top' is therefore the strand read 1 aligns to: the transcribed strand in FR-stranded libraries
+    and its opposite in RF (dUTP) ones. Only the grouping matters for coverage capping. Single-end
+    and long reads use the alignment strand.
+    """
+    if read.is_paired and read.is_read2:
+        return read.is_reverse
+    return not read.is_reverse
+
+
 def main():
 
     parser = argparse.ArgumentParser(description="separate bam into strand-specific bam files", formatter_class=argparse.ArgumentDefaultsHelpFormatter)
@@ -39,20 +53,16 @@ def main():
     num_records = 0
     num_forward = 0
     num_reverse = 0
-    num_neither = 0
     for read in bamfile_reader:
         num_records += 1
         
-        if read.is_forward:
+        if is_top_strand(read):
             top_strand_bamfile_writer.write(read)
             num_forward += 1
             
-        elif read.is_reverse:
+        else:
             bottom_strand_bamfile_writer.write(read)
             num_reverse += 1
-            
-        else:
-            num_neither += 1
     
     top_strand_bamfile_writer.close()
     bottom_strand_bamfile_writer.close()
@@ -62,8 +72,7 @@ def main():
 
     report = "\n".join(["Num input bam records: {}".format(num_records),
                         "Num top strand: {} = {:.1f}%".format(num_forward, num_forward/num_records * 100),
-                        "Num bottom strand: {} = {:.1f}%".format(num_reverse, num_reverse/num_records * 100),
-                        "Num neither strand and ignored: {} = {:.1f}%".format(num_neither, num_neither/num_records) ] )
+                        "Num bottom strand: {} = {:.1f}%".format(num_reverse, num_reverse/num_records * 100) ] )
     
     logger.info(report)
 
