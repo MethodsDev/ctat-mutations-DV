@@ -6,6 +6,7 @@
      ##ctat_mutations_DV_PoN names the panel; nothing is filtered. Use none for long reads that are
      not PacBio Kinnex.
     -cluster-guided workflow: pon_vcf now also annotates the full-sample VCF.
+    -the ctat-mutations-DV command now exits with a nonzero code when the workflow fails (it exited 0).
 
 # Release 6.0.1 December 16, 2026
     -the image includes ctat-genome-lib-builder (69d60f0) at

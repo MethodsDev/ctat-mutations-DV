@@ -543,8 +543,13 @@ def main():
     ]
 
     logger.info("CMD: " + " ".join(cromwell_args))
-    subprocess.run(cromwell_args, cwd=output_directory)
+    returncode = subprocess.run(cromwell_args, cwd=output_directory).returncode
     os.remove(json_file)
+    if returncode != 0:
+        os.remove(meta_file)
+        logger.error("workflow failed (Cromwell exit code {}); see the messages above".format(returncode))
+        sys.exit(1)
+
     with open(meta_file, "rt", encoding="UTF-8") as f:
         metadata = json.load(f)
     os.remove(meta_file)
