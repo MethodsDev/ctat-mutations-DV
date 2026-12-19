@@ -7,7 +7,10 @@ OpenCRAVAT runs against a prebuilt module library (--cravat_lib_dir); nothing is
 installed or downloaded at run time. By default it runs the pipeline's annotators
 (DEFAULT_ANNOTATORS) that the library holds; --annotators overrides the list. Every
 requested annotator must report back in the job, and a Traceback in the job log
-fails the run.
+fails the run, with one exception: the gene mapper crashes on a few coding
+variants (IndexError: index out of range), logs them and goes on without them. Those
+variants are reported and get no OpenCRAVAT fields; the run fails only if they
+exceed MAX_MAPPER_FAILURES of the input records.
 
 OpenCRAVAT's own VCF is used only as a source of annotations. Its fields are
 renamed from OC_<module>__<field> to <module>_<field> (for example
@@ -36,6 +39,9 @@ import tempfile
 
 # Annotators the pipeline uses; the cancer filter and report read their fields.
 DEFAULT_ANNOTATORS = ["clinvar", "civic", "cancer_hotspots", "chasmplus", "vest", "mupit"]
+
+# largest fraction of input records the gene mapper may fail on
+MAX_MAPPER_FAILURES = 0.01
 
 # OpenCRAVAT bookkeeping fields that are not annotations
 DROP_FIELD = re.compile(r"^OC_(original_input__|base__gposend$|base__note_variant$)")
@@ -168,6 +174,17 @@ def job_info(sqlite_path):
         con.close()
 
 
+def unexpected_tracebacks(log_text):
+    """Log lines that start a Traceback from anything but the gene mapper."""
+    return [l for l in log_text.splitlines()
+            if "Traceback" in l and not re.match(r"^\S+ \S+ cravat\.mapper\s+Traceback", l)]
+
+
+def mapper_failures(err_text):
+    """Variants the gene mapper failed on: 'uid chrom pos ref alt' from the .err file."""
+    return re.findall(r"^SOURCE:error\.mapper\s*\nLINE:\d+\nINPUT:(.*)$", err_text, re.M)
+
+
 def count_records(vcf):
     p = subprocess.run(["bcftools", "view", "-H", vcf], check=True, capture_output=True, text=True)
     return p.stdout.count("\n")
@@ -232,12 +249,25 @@ def main():
     ran = {a.split(":")[0] for a in info.get("_annotators", "").split(",") if a}
     not_run = [a for a in annotators if a not in ran]
     log_text = open(log_path).read() if os.path.exists(log_path) else ""
-    if not_run or "Traceback" in log_text:
+    err_text = open(err_path).read() if os.path.exists(err_path) else ""
+    bad_tb = unexpected_tracebacks(log_text)
+    unmapped = mapper_failures(err_text)
+    n_input = count_records(input_vcf)
+    if "cravat.mapper" in log_text and "Traceback" in log_text and not bad_tb and not unmapped:
+        bad_tb = ["gene mapper Traceback with no variant named in the .err file"]
+    if not_run or bad_tb or len(unmapped) > MAX_MAPPER_FAILURES * n_input:
         log(f"OpenCRAVAT annotators missing from the job: {' '.join(not_run) or 'none'}; "
-            f"Traceback in log: {'Traceback' in log_text}; log tail:")
+            f"unexpected Tracebacks: {len(bad_tb)}; variants the gene mapper failed on: "
+            f"{len(unmapped)} of {n_input}; log tail:")
+        for l in bad_tb[:10]:
+            sys.stderr.write(l + "\n")
         sys.stderr.write("".join(log_text.splitlines(True)[-40:]))
         raise SystemExit(1)
-    err_lines = open(err_path).read().count("SOURCE:") if os.path.exists(err_path) else 0
+    if unmapped:
+        log(f"the gene mapper failed on {len(unmapped)} of {n_input} variants; they get no "
+            f"OpenCRAVAT fields (first 20: uid, chrom, pos, ref, alt):")
+        sys.stderr.write("".join(v + "\n" for v in unmapped[:20]))
+    err_lines = err_text.count("SOURCE:error.converter")
     log(f"OpenCRAVAT finished: {info.get('Number of unique input variants')} unique input variants, "
         f"{err_lines} input lines rejected, open-cravat {info.get('open-cravat')}, "
         f"mapper {info.get('_mapper')}, annotators {info.get('_annotators')}")
@@ -265,7 +295,7 @@ def main():
                     "-o", args.output_vcf, "-O", "v",
                     target], check=True)
 
-    n_in, n_out = count_records(input_vcf), count_records(args.output_vcf)
+    n_in, n_out = n_input, count_records(args.output_vcf)
     if n_in != n_out:
         raise SystemExit(f"record count changed: {n_in} in, {n_out} out")
     log(f"wrote {args.output_vcf}: {n_out} records")

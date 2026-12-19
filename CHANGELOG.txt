@@ -15,6 +15,8 @@
      together (they were separated, which let depth exceed the cap).
     -the bulk workflow accepts an unsorted or unindexed BAM: give bam without bai and it is sorted and
      indexed first.
+    -OpenCRAVAT: a variant that its gene mapper cannot process no longer fails the run. The variant is
+     kept without OpenCRAVAT fields and listed in the log.
     -MarkDuplicates: default memory raised to 24G, with headroom left for the JVM.
 
 # Release 6.0.1 December 16, 2026
