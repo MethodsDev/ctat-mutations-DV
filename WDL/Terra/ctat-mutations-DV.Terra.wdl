@@ -58,6 +58,7 @@ workflow ctat_mutations_Terra {
     String cell_barcode_bam_tag = "CB"
     String umi_bam_tag = "XM"
     Int normalize_max_cov_level = 1000
+    Boolean normalize_by_strand = false
     Int preemptible = 2  # preemptible attempts per task before falling back to a regular VM; 0 disables
     Ctat_mutations_config pipe_inputs_config
     File? pon_vcf        # panel of normals matching the sequencing technology; annotation only
@@ -94,6 +95,7 @@ workflow ctat_mutations_Terra {
       cell_barcode_bam_tag = cell_barcode_bam_tag,
       umi_bam_tag = umi_bam_tag,
       normalize_max_cov_level = normalize_max_cov_level,
+      normalize_by_strand = normalize_by_strand,
 
       is_long_reads = is_long_reads,
 

@@ -108,6 +108,7 @@ workflow ctat_mutations_DV_cluster_guided {
         String deepvariant_docker_gpu = "google/deepvariant:1.10.0-gpu"
         Int deepvariant_shards = 18
         Int normalize_max_cov_level = 1000
+        Boolean normalize_by_strand = false
 
         Int variant_annotation_cpu = 5
 
@@ -139,6 +140,7 @@ workflow ctat_mutations_DV_cluster_guided {
             cell_barcode_bam_tag = cell_barcode_bam_tag,
             umi_bam_tag = umi_bam_tag,
             normalize_max_cov_level = normalize_max_cov_level,
+            normalize_by_strand = normalize_by_strand,
             annotate_variants = true,
             filter_cancer_variants = true,
             db_snp_vcf = db_snp_vcf,
@@ -219,6 +221,7 @@ workflow ctat_mutations_DV_cluster_guided {
                 cell_barcode_bam_tag = cell_barcode_bam_tag,
                 umi_bam_tag = umi_bam_tag,
                 normalize_max_cov_level = normalize_max_cov_level,
+                normalize_by_strand = normalize_by_strand,
                 annotate_variants = false,
                 filter_cancer_variants = false,
                 deepvariant_use_gpu = deepvariant_use_gpu,

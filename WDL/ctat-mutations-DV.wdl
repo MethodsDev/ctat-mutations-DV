@@ -80,6 +80,7 @@ workflow ctat_mutations_DV {
 
         Boolean normalize_bam = true
         Int normalize_max_cov_level = 1000
+        Boolean normalize_by_strand = false
 
         # DeepVariant configuration
         # Using v1.10.0 with run_deepvariant wrapper (handles make_examples/call_variants/postprocess_variants internally)
@@ -112,12 +113,27 @@ workflow ctat_mutations_DV {
         String plugins_path = "/usr/local/src/ctat-mutations/plugins"
         String scripts_path = "/usr/local/src/ctat-mutations/src"
 
-        Float mark_duplicates_memory = 16
+        Float mark_duplicates_memory = 24
         Float split_n_cigar_reads_memory = 32
 
     }
 
     Boolean vcf_input = defined(vcf)
+
+    # A BAM supplied without an index may be unsorted (e.g. STAR "Unsorted" output). Sort and index
+    # it once here: NormalizeBam, MarkDuplicates and DeepVariant all need a coordinate-sorted,
+    # indexed BAM, and NormalizeBam fails outright on unsorted input.
+    if (defined(bam) && !defined(bai)) {
+        call SortIndexBam {
+            input:
+                input_bam = select_first([bam]),
+                base_name = sample_id + ".input",
+                docker = docker,
+                preemptible = preemptible
+        }
+    }
+    File? bam_in = if defined(SortIndexBam.bam) then SortIndexBam.bam else bam
+    File? bai_in = if defined(SortIndexBam.bai) then SortIndexBam.bai else bai
 
     parameter_meta {
 
@@ -176,7 +192,8 @@ workflow ctat_mutations_DV {
         star_memory:{help:"STAR aligner memory"}
         output_unmapped_reads:{help:"Whether to output unmapped reads from STAR"}
         variant_annotation_cpu:{help:"Number of CPUs for variant annotation task"}
-        normalize_max_cov_level:{help:"Maximum per-strand coverage level used during BAM normalization"}
+        normalize_max_cov_level:{help:"Maximum coverage level used during BAM normalization (per strand if normalize_by_strand is true)"}
+        normalize_by_strand:{help:"Cap coverage separately on each transcribed strand, for short and long reads. Default false: coverage is capped over both strands together, which gave nearly the same variant calls and is faster. Set true to protect antisense reads where the opposite strand is very highly expressed."}
 
         plugins_path:{help:"Path to plugins"}
         scripts_path:{help:"Path to scripts"}
@@ -236,9 +253,10 @@ workflow ctat_mutations_DV {
 
         call NormalizeBam {
             input:
-            input_bam = select_first([StarAlign.bam, mm2.bam, bam]),
+            input_bam = select_first([StarAlign.bam, mm2.bam, bam_in]),
             max_coverage = normalize_max_cov_level,
             use_bamsifter = !is_long_reads,
+            split_by_strand = normalize_by_strand,
             scripts_path = scripts_path,
             docker = docker,
             preemptible = preemptible
@@ -250,7 +268,7 @@ workflow ctat_mutations_DV {
     if(!vcf_input && !variant_ready_bam && (add_read_groups || (mark_duplicates && !is_long_reads))) {
         call AddOrReplaceReadGroups {
             input:
-                input_bam = select_first([NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam]),
+                input_bam = select_first([NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam_in]),
                 sample_id = sample_id,
                 base_name = sample_id + '.sorted',
                 sequencing_platform = "ILLUMINA",
@@ -262,7 +280,7 @@ workflow ctat_mutations_DV {
     if(!vcf_input && !variant_ready_bam && mark_duplicates && !is_long_reads ) {
         call MarkDuplicates {
             input:
-                input_bam = select_first([AddOrReplaceReadGroups.bam, NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam]),
+                input_bam = select_first([AddOrReplaceReadGroups.bam, NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam_in]),
                 base_name = sample_id + ".dedupped",
                 memory = mark_duplicates_memory,
                 docker = docker,
@@ -293,8 +311,8 @@ workflow ctat_mutations_DV {
         if (is_long_reads) {
             call SplitNCigarLongReads {
                 input:
-                input_bam = select_first([MarkDuplicates.bam, NormalizeBam.output_bam, mm2.bam, bam]),
-                input_bam_index = select_first([MarkDuplicates.bai, NormalizeBam.output_bai, mm2.bai, bai]),
+                input_bam = select_first([MarkDuplicates.bam, NormalizeBam.output_bam, mm2.bam, bam_in]),
+                input_bam_index = select_first([MarkDuplicates.bai, NormalizeBam.output_bai, mm2.bai, bai_in]),
                 cell_barcode_bam_tag = cell_barcode_bam_tag,
                 umi_bam_tag = umi_bam_tag,
                 scripts_path = scripts_path,
@@ -369,8 +387,8 @@ workflow ctat_mutations_DV {
         # Determine BAM for variant calling based on read type and preprocessing
         # For Illumina: MarkDuplicates -> DeepVariant (no SplitNCigarReads needed)
         # For PacBio: SplitNCigarLongReads -> DeepVariant
-        File bam_for_variant_calls = select_first([SplitReads.ref_bam, SplitNCigarLongReads.bam, MarkDuplicates.bam, NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam])
-        File bai_for_variant_calls = select_first([SplitReads.ref_bai, SplitNCigarLongReads.bai, MarkDuplicates.bai, NormalizeBam.output_bai, StarAlign.bai, mm2.bai, bai])
+        File bam_for_variant_calls = select_first([SplitReads.ref_bam, SplitNCigarLongReads.bam, MarkDuplicates.bam, NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam_in])
+        File bai_for_variant_calls = select_first([SplitReads.ref_bai, SplitNCigarLongReads.bai, MarkDuplicates.bai, NormalizeBam.output_bai, StarAlign.bai, mm2.bai, bai_in])
 
         # DeepVariant variant calling (run_deepvariant handles sharding internally)
         if (!deepvariant_use_gpu) {
@@ -437,10 +455,10 @@ workflow ctat_mutations_DV {
 
      File pass_vcf = select_first([FilterPassVariants.vcf, variant_vcf])
      File pass_vcf_index = select_first([FilterPassVariants.vcf_index, variant_vcf_index])
-     File realigned_bam = select_first([bam_for_variant_calls, bam])
-     File realigned_bai = select_first([bai_for_variant_calls, bai])
-     File pass_read_eval_bam = select_first([SplitReads.ref_bam, SplitNCigarLongReads.bam, MarkDuplicates.bam, NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam])
-     File pass_read_eval_bai = select_first([SplitReads.ref_bai, SplitNCigarLongReads.bai, MarkDuplicates.bai, NormalizeBam.output_bai, StarAlign.bai, mm2.bai, bai])
+     File realigned_bam = select_first([bam_for_variant_calls, bam_in])
+     File realigned_bai = select_first([bai_for_variant_calls, bai_in])
+     File pass_read_eval_bam = select_first([SplitReads.ref_bam, SplitNCigarLongReads.bam, MarkDuplicates.bam, NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam_in])
+     File pass_read_eval_bai = select_first([SplitReads.ref_bai, SplitNCigarLongReads.bai, MarkDuplicates.bai, NormalizeBam.output_bai, StarAlign.bai, mm2.bai, bai_in])
 
      if(!vcf_input || defined(bam)) {
         call StageVariantReadyBam {
@@ -513,8 +531,8 @@ workflow ctat_mutations_DV {
                         ref_fasta = ref_fasta,
                         ref_fasta_index = ref_fasta_index,
                         ref_bed = select_first([ref_bed]),
-                        bam=select_first([MarkDuplicates.bam, NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam]),
-                        bai=select_first([MarkDuplicates.bai, NormalizeBam.output_bai, StarAlign.bai, mm2.bai, bai]),
+                        bam=select_first([MarkDuplicates.bam, NormalizeBam.output_bam, StarAlign.bam, mm2.bam, bam_in]),
+                        bai=select_first([MarkDuplicates.bai, NormalizeBam.output_bai, StarAlign.bai, mm2.bai, bai_in]),
                         docker = docker,
                         preemptible = preemptible
                 }
@@ -757,7 +775,9 @@ task MarkDuplicates {
         Float memory
         Int preemptible
     }
-    Int command_mem = ceil(memory*1000 - 500)
+    # Leave ~15% of the container for JVM overhead; heap = memory - 0.5G
+    # got the container OOM-killed (exit 137) on 250M-read Illumina BAMs.
+    Int command_mem = floor(memory*1000*0.85)
 
     command <<<
         set -e
@@ -787,6 +807,35 @@ task MarkDuplicates {
 
 }
 
+task SortIndexBam {
+    input {
+        File input_bam
+        String base_name
+        String docker
+        Int preemptible
+        Int cpu = 8
+    }
+
+    command <<<
+        set -euo pipefail
+        samtools sort -@ ~{cpu} -m 2G -T sorttmp -o "~{base_name}.sorted.bam" "~{input_bam}"
+        samtools index -@ ~{cpu} "~{base_name}.sorted.bam"
+    >>>
+
+    output {
+        File bam = "~{base_name}.sorted.bam"
+        File bai = "~{base_name}.sorted.bam.bai"
+    }
+
+    runtime {
+        cpu: cpu
+        memory: (cpu * 2 + 4) + "G"
+        disks: "local-disk " + ceil((size(input_bam, "GB") * 3) + 30) + " SSD"
+        docker: docker
+        preemptible: preemptible
+    }
+}
+
 task AddOrReplaceReadGroups {
     input {
         File input_bam
@@ -809,7 +858,10 @@ task AddOrReplaceReadGroups {
         RGLB=library \
         RGPL=~{sequencing_platform} \
         RGPU=machine \
-        RGSM=~{unique_id}
+        RGSM=~{unique_id} \
+        VALIDATION_STRINGENCY=LENIENT
+        # LENIENT: STAR-Fusion BAMs carry "@RG ID:GRPundef" with no SM tag, which htsjdk refuses to
+        # parse under the default STRICT. This tool replaces every read group anyway.
 
         samtools index "~{base_name}.sorted.bam"
     >>>
@@ -1441,6 +1493,7 @@ task NormalizeBam {
         File input_bam
         Int max_coverage = 1000
         Boolean use_bamsifter = false
+        Boolean split_by_strand = false
         String scripts_path
         String docker
         Int preemptible
@@ -1452,14 +1505,27 @@ task NormalizeBam {
 
         set -euo pipefail
 
-        cmd="~{scripts_path}/normalize_bam_by_strand.py --input_bam ~{input_bam} --normalize_max_cov_level ~{max_coverage} ~{if use_bamsifter then "--use_bamsifter" else ""} --output_bam ~{output_bam_filename}"
-        comment="Normalized BAM by strand with max coverage ~{max_coverage} into ~{output_bam_filename}"
         pg_id="NormalizeBam_~{basename(output_bam_filename, ".bam")}"
 
-        ~{scripts_path}/normalize_bam_by_strand.py --input_bam ~{input_bam} \
-            --normalize_max_cov_level ~{max_coverage} \
-            ~{if use_bamsifter then "--use_bamsifter" else ""} \
-            --output_bam ~{output_bam_filename}
+        if [ "~{use_bamsifter}" == "true" ] && [ "~{split_by_strand}" == "false" ]; then
+            # Short reads without the strand split: run bamsifter directly on
+            # the coordinate-sorted BAM. On 250M-read Illumina BAMs the strand
+            # split and merge took longer than bamsifter itself.
+            bamsifter_prog="~{scripts_path}/../plugins/bamsifter/bamsifter"
+            pg_name="bamsifter"
+            cmd="$bamsifter_prog -c ~{max_coverage} -o ~{output_bam_filename} ~{input_bam}"
+            comment="Normalized BAM with bamsifter to max coverage ~{max_coverage} into ~{output_bam_filename}"
+            $bamsifter_prog -c ~{max_coverage} -o ~{output_bam_filename} ~{input_bam}
+        else
+            pg_name="normalize_bam_by_strand.py"
+            cmd="~{scripts_path}/normalize_bam_by_strand.py --input_bam ~{input_bam} --normalize_max_cov_level ~{max_coverage} ~{if use_bamsifter then "--use_bamsifter" else ""} ~{if split_by_strand then "" else "--no_strand_split"} --output_bam ~{output_bam_filename}"
+            comment="Normalized BAM ~{if split_by_strand then "by strand " else ""}with max coverage ~{max_coverage} into ~{output_bam_filename}"
+            ~{scripts_path}/normalize_bam_by_strand.py --input_bam ~{input_bam} \
+                --normalize_max_cov_level ~{max_coverage} \
+                ~{if use_bamsifter then "--use_bamsifter" else ""} \
+                ~{if split_by_strand then "" else "--no_strand_split"} \
+                --output_bam ~{output_bam_filename}
+        fi
 
         samtools view -H ~{output_bam_filename} > header.sam
 
@@ -1468,9 +1534,9 @@ task NormalizeBam {
         {
             cat header.sam
             if [ -n "${last_pg_id:-}" ]; then
-                printf '@PG\tID:%s\tPN:normalize_bam_by_strand.py\tPP:%s\tCL:%s\n' "$pg_id" "$last_pg_id" "$cmd"
+                printf '@PG\tID:%s\tPN:%s\tPP:%s\tCL:%s\n' "$pg_id" "$pg_name" "$last_pg_id" "$cmd"
             else
-                printf '@PG\tID:%s\tPN:normalize_bam_by_strand.py\tCL:%s\n' "$pg_id" "$cmd"
+                printf '@PG\tID:%s\tPN:%s\tCL:%s\n' "$pg_id" "$pg_name" "$cmd"
             fi
             printf '@CO\t%s\n' "$comment"
         } > header.with_provenance.sam
