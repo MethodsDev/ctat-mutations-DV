@@ -5,7 +5,8 @@
      own VCF, or none. PON_N and PON_N_LOWVAF are added to INFO and the header line
      ##ctat_mutations_DV_PoN names the panel; nothing is filtered. Use none for long reads that are
      not PacBio Kinnex.
-    -cluster-guided workflow: pon_vcf now also annotates the full-sample VCF.
+    -cluster-guided workflow: pon_vcf now also annotates the full-sample VCF, and the joint VCF
+     header names the panel.
     -the ctat-mutations-DV command now exits with a nonzero code when the workflow fails (it exited 0).
 
 # Release 6.0.1 December 16, 2026

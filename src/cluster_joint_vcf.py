@@ -398,6 +398,9 @@ def cmd_build(args):
             out.write(line + "\n")
         for line in vcf_header_lines(args.annotated_sites_vcf, ("##INFO=", "##FILTER=")):
             out.write(line + "\n")
+        # names the panel of normals that PON_N and PON_N_LOWVAF came from
+        for line in vcf_header_lines(args.annotated_sites_vcf, ("##ctat_mutations_DV_PoN=",)):
+            out.write(line + "\n")
         out.write(f'##clusterGuidedDetection=<alpha_level={args.alpha_level},'
                   f'min_alt_mol={args.min_alt_mol},min_alt_cells={args.min_alt_cells}>\n')
         out.write('##INFO=<ID=N_PRESENT,Number=1,Type=Integer,Description="Clusters where the '
