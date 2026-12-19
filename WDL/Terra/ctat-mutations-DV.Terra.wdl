@@ -58,7 +58,7 @@ workflow ctat_mutations_Terra {
     String cell_barcode_bam_tag = "CB"
     String umi_bam_tag = "XM"
     Int normalize_max_cov_level = 1000
-    Boolean normalize_by_strand = true
+    Boolean normalize_by_strand = false
     Int preemptible = 2  # preemptible attempts per task before falling back to a regular VM; 0 disables
     Ctat_mutations_config pipe_inputs_config
 

@@ -24,7 +24,7 @@ workflow ctat_mutations_DV_Terra_hg38 {
     String cell_barcode_bam_tag = "CB"
     String umi_bam_tag = "XM"
     Int normalize_max_cov_level = 1000
-    Boolean normalize_by_strand = true
+    Boolean normalize_by_strand = false
     Boolean is_long_reads = false
     Int preemptible = 2  # preemptible attempts per task before falling back to a regular VM; 0 disables
 

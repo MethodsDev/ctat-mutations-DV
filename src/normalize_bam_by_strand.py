@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 def main():
 
-    parser = argparse.ArgumentParser(description="normalize bam in a strand-specific manner", formatter_class=argparse.ArgumentDefaultsHelpFormatter)
+    parser = argparse.ArgumentParser(description="normalize bam coverage, by default separately on each strand", formatter_class=argparse.ArgumentDefaultsHelpFormatter)
 
     parser.add_argument("--input_bam", type=str, required=True, help="input bam filename")
     parser.add_argument("--output_bam", type=str, required=True, help="output for normalied bam file")
@@ -27,7 +27,7 @@ def main():
     parser.add_argument("--read_start_bin_size", type=int, default=100, help="group alignments by start positions every --read_start_bin_size number of bases along the genome")
     parser.add_argument("--random_seed", type=int, default=42, help="random seed for reproducible sampling (default: 42)")
     parser.add_argument("--use_bamsifter", action="store_true", help="use plugins/bamsifter for per-strand normalization instead of the in-tree pysam implementation")
-
+    parser.add_argument("--no_strand_split", action="store_true", help="cap coverage over both strands together instead of separately on each strand")
 
     args = parser.parse_args()
 
@@ -41,12 +41,23 @@ def main():
     random.seed(random_seed)
     logger.info(f"Using random seed: {random_seed}")
 
+    scriptdir = os.path.abspath(os.path.dirname(__file__))
+    bamsifter_prog = os.path.join(scriptdir, "../plugins/bamsifter/bamsifter")
+
+    if args.no_strand_split:
+        if use_bamsifter:
+            sift_bam_with_bamsifter(input_bam_filename, output_bam_filename, normalize_max_cov_level, bamsifter_prog)
+        else:
+            sift_bam(input_bam_filename, output_bam_filename, normalize_max_cov_level, read_start_bin_size)
+        subprocess.check_call(["samtools", "index", output_bam_filename])
+        logger.info("Done.  See normalized bam: {}".format(output_bam_filename))
+        sys.exit(0)
+
     pipeliner = Pipeliner("__chckpts")
     
     # first separate input bam into strand-specific files
     SS_output_prefix = os.path.basename(input_bam_filename) + ".SS"
 
-    scriptdir = os.path.abspath(os.path.dirname(__file__))
     cmd = " ".join([os.path.join(scriptdir, "separate_bam_by_strand.py"),
                     "--bam {}".format(input_bam_filename),
                     "--output_prefix {}".format(SS_output_prefix)])
@@ -55,7 +66,6 @@ def main():
     pipeliner.add_commands([Command(cmd, "sep_by_strand.ok")])
     pipeliner.run()
 
-    bamsifter_prog = os.path.join(scriptdir, "../plugins/bamsifter/bamsifter")
     SS_bam_files = [SS_output_prefix + x for x in (".+.bam", ".-.bam") ]
 
     SS_norm_bam_files = list()
@@ -115,7 +125,11 @@ def sift_bam(SS_bam_file, norm_bam_filename, normalize_max_cov_level, read_start
         return
 
     
-    for read in bamfile_reader.fetch():
+    # until_eof: the input bam may have no index. Unplaced reads sort last and are dropped.
+    for read in bamfile_reader.fetch(until_eof=True):
+
+        if read.reference_id < 0:
+            break
 
         start_pos = read.reference_start + 1
         read_bin = int(start_pos / read_start_bin_size)

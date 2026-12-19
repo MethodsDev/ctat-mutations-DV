@@ -75,7 +75,7 @@ workflow ctat_mutations_DV {
 
         Boolean normalize_bam = true
         Int normalize_max_cov_level = 1000
-        Boolean normalize_by_strand = true
+        Boolean normalize_by_strand = false
 
         # DeepVariant configuration
         # Using v1.10.0 with run_deepvariant wrapper (handles make_examples/call_variants/postprocess_variants internally)
@@ -187,8 +187,8 @@ workflow ctat_mutations_DV {
         star_memory:{help:"STAR aligner memory"}
         output_unmapped_reads:{help:"Whether to output unmapped reads from STAR"}
         variant_annotation_cpu:{help:"Number of CPUs for variant annotation task"}
-        normalize_max_cov_level:{help:"Maximum per-strand coverage level used during BAM normalization"}
-        normalize_by_strand:{help:"Cap coverage separately on each transcribed strand (default). Set false to run bamsifter on the whole sorted BAM: faster on large short-read BAMs, but on stranded libraries antisense reads can be dropped where sense coverage is high. Long reads are always capped per strand."}
+        normalize_max_cov_level:{help:"Maximum coverage level used during BAM normalization (per strand if normalize_by_strand is true)"}
+        normalize_by_strand:{help:"Cap coverage separately on each transcribed strand, for short and long reads. Default false: coverage is capped over both strands together, which gave nearly the same variant calls and is faster. Set true to protect antisense reads where the opposite strand is very highly expressed."}
 
         plugins_path:{help:"Path to plugins"}
         scripts_path:{help:"Path to scripts"}
@@ -1485,7 +1485,7 @@ task NormalizeBam {
         File input_bam
         Int max_coverage = 1000
         Boolean use_bamsifter = false
-        Boolean split_by_strand = true
+        Boolean split_by_strand = false
         String scripts_path
         String docker
         Int preemptible
@@ -1510,11 +1510,12 @@ task NormalizeBam {
             $bamsifter_prog -c ~{max_coverage} -o ~{output_bam_filename} ~{input_bam}
         else
             pg_name="normalize_bam_by_strand.py"
-            cmd="~{scripts_path}/normalize_bam_by_strand.py --input_bam ~{input_bam} --normalize_max_cov_level ~{max_coverage} ~{if use_bamsifter then "--use_bamsifter" else ""} --output_bam ~{output_bam_filename}"
-            comment="Normalized BAM by strand with max coverage ~{max_coverage} into ~{output_bam_filename}"
+            cmd="~{scripts_path}/normalize_bam_by_strand.py --input_bam ~{input_bam} --normalize_max_cov_level ~{max_coverage} ~{if use_bamsifter then "--use_bamsifter" else ""} ~{if split_by_strand then "" else "--no_strand_split"} --output_bam ~{output_bam_filename}"
+            comment="Normalized BAM ~{if split_by_strand then "by strand " else ""}with max coverage ~{max_coverage} into ~{output_bam_filename}"
             ~{scripts_path}/normalize_bam_by_strand.py --input_bam ~{input_bam} \
                 --normalize_max_cov_level ~{max_coverage} \
                 ~{if use_bamsifter then "--use_bamsifter" else ""} \
+                ~{if split_by_strand then "" else "--no_strand_split"} \
                 --output_bam ~{output_bam_filename}
         fi
 
