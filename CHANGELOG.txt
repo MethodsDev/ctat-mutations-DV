@@ -1,8 +1,9 @@
 # Unreleased
-    -panel of normals (PoN) annotation in the bulk workflow, on by default when the CTAT mutation lib
-     has the pon/ panels. The panel matching the sequencing technology is chosen from --is_long_reads
-     and --is_single_cells (Terra: is_long_reads and singlecell_mode); --pon names another panel, your
-     own VCF, or none. PON_N and PON_N_LOWVAF are added to INFO and the header line
+    -likely sequencing artifacts are flagged with panels of normals (PoN) in the bulk workflow, on by
+     default when the CTAT mutation lib has the pon/ panels. The panels reflect likely sequencing
+     artifacts, as perceived from tech-matched data sets. The panel is chosen from --is_long_reads and
+     --is_single_cells (Terra: is_long_reads and singlecell_mode); --pon names another panel, your own
+     VCF, or none. PON_N and PON_N_LOWVAF are added to INFO and the header line
      ##ctat_mutations_DV_PoN names the panel; nothing is filtered. Use none for long reads that are
      not PacBio Kinnex.
     -cluster-guided workflow: pon_vcf now also annotates the full-sample VCF, and the joint VCF
