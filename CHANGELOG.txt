@@ -9,6 +9,13 @@
     -cluster-guided workflow: pon_vcf now also annotates the full-sample VCF, and the joint VCF
      header names the panel.
     -the ctat-mutations-DV command now exits with a nonzero code when the workflow fails (it exited 0).
+    -coverage capping no longer splits the BAM by strand by default, for short or long reads
+     (normalize_by_strand, default false; was always on). Calls are nearly the same and the step is
+     two to three times faster. With normalize_by_strand=true, both mates of a short-read pair now stay
+     together (they were separated, which let depth exceed the cap).
+    -the bulk workflow accepts an unsorted or unindexed BAM: give bam without bai and it is sorted and
+     indexed first.
+    -MarkDuplicates: default memory raised to 24G, with headroom left for the JVM.
 
 # Release 6.0.1 December 16, 2026
     -the image includes ctat-genome-lib-builder (69d60f0) at
