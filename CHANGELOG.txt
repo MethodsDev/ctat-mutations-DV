@@ -1,4 +1,4 @@
-# Unreleased
+# Release 6.1.0 December 19, 2026
     -likely sequencing artifacts are flagged with panels of normals (PoN) in the bulk workflow, on by
      default when the CTAT mutation lib has the pon/ panels. The panels reflect likely sequencing
      artifacts, as perceived from tech-matched data sets. The panel is chosen from --is_long_reads and

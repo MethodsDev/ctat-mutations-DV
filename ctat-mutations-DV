@@ -8,7 +8,7 @@ import tempfile
 
 import sys
 
-VERSION = "ctat-mutations-DV-6.0.1"
+VERSION = "ctat-mutations-DV-6.1.0"
 
 
 if sys.version_info[0] < 3:
