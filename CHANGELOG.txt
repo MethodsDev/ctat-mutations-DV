@@ -1,3 +1,11 @@
+# Release 6.1.1 December 21, 2026
+    -cluster-guided workflow: the splice-distance (DJ) annotation of the union site list no longer
+     fails with KeyError: 12 when a splice-adjacent BED is supplied. annotate_DJ.py assumed a VCF
+     with exactly one sample column; it now works with sites-only and multi-sample VCFs. Release
+     6.1.0 is affected; the workaround there is incl_splice_dist=false.
+    -splice-distance annotation keeps QUAL as written in the input (6.1.0 and earlier rewrote whole
+     numbers, e.g. 24 as 24.0).
+
 # Release 6.1.0 December 19, 2026
     -likely sequencing artifacts are flagged with panels of normals (PoN) in the bulk workflow, on by
      default when the CTAT mutation lib has the pon/ panels. The panels reflect likely sequencing
