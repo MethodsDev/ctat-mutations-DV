@@ -279,7 +279,10 @@ count.
 
 ## Where the training data comes from
 
-Not from a panel of normals. From the sample itself, during the per-cluster scan:
+Not from a panel of normals. From the sample itself, during the per-cluster scan. (This section
+describes that per-sample fit. `cluster_pon.py` builds the same background tallies into per-class
+tables that can be pooled across samples; see "One rate for all twelve substitutions is wrong in
+both directions at once" below.)
 
 - roughly 1 position in 200 is tallied as a background position
   (`cluster_allele_counts.py --background_rate_denominator`, default 200), chosen by locus and not
@@ -340,6 +343,13 @@ position of that substitution class. One-sided, upper tail, no alternative hypot
 
     p = betabinom.sf(alt - 1, depth, alpha, beta)      # P(>= alt)
     significant if p < alpha_level                     # default 0.001
+
+Why `alt - 1` and not `alt`: scipy's survival function is strictly greater-than,
+`sf(x) = P(X > x)`. The p-value has to include the observed count itself, `P(X >= alt)`, and for
+whole-number counts that is `P(X > alt - 1)`. Passing `alt` would drop the `P(X = alt)` term, which
+at small counts is most of the tail, so p-values would come out too small and the test would
+over-call. At the legacy fit (alpha 0.0248, beta 433), 3 alt molecules at depth 500 give
+`sf(2) = 0.0022`, not significant at 0.001, whereas `sf(3) = 0.00094` would wrongly be called.
 
 **The unit is a property of the fitted model, not a choice made at test time.** `--unit` is a flag
 on `cluster_betabinom.py fit` and `cluster_pon.py build` (default `cells`); it is stored in the
