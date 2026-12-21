@@ -68,10 +68,24 @@ def main():
     # Load VCF
     #~~~~~~~~~~~~~~
     # Read in the input vcf as a data frame
+    # The number of VCF columns varies: 8 for a sites-only VCF (the cluster-guided union), 10 for
+    # one sample, more for several. bedtools closest appends the BED columns after however many
+    # there are, so the BED offsets below are taken from the #CHROM line rather than assumed.
     logger.info("Loading input VCF")
+    col_names = None
+    with open(temp_sorted_vcf) as fh:
+        for line in fh:
+            if line.startswith("#CHROM"):
+                col_names = line.rstrip("\n").lstrip("#").split("\t")
+                break
+            if not line.startswith("#"):
+                break
+    if col_names is None:
+        raise RuntimeError("no #CHROM header line in {}".format(input_vcf))
+    n_vcf_cols = len(col_names)
     input_vcf_df = pd.read_csv(temp_sorted_vcf,
                              sep='\t', low_memory=False, comment='#', header =None,
-                             names=["CHROM", "POS", "ID", "REF", "ALT", "QUAL", "FILTER", "INFO", "FORMAT", "ENCODING"])
+                             names=col_names, dtype=str, keep_default_na=False)
 
 
     # Run BEDTools closeestBed
@@ -98,9 +112,10 @@ def main():
         
         def compute_distance(row):
             var_pos = row[1]
-            splice_adj_lend = row[11]
-            splice_adj_rend = row[12]
-            splice_adj_token = row[13]
+            # BED columns follow the VCF columns: chrom, lend, rend, token
+            splice_adj_lend = row[n_vcf_cols + 1]
+            splice_adj_rend = row[n_vcf_cols + 2]
+            splice_adj_token = row[n_vcf_cols + 3]
 
             if splice_adj_token == ".":
                 return ""
