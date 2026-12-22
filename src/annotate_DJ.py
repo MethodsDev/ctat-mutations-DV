@@ -134,7 +134,11 @@ def main():
 
             
         distances = vcf.apply(compute_distance, axis=1)
-        input_vcf_df["INFO"] = vcf[7] + distances
+        # A record with no INFO fields carries "." there; replace it rather than append to it
+        input_vcf_df["INFO"] = [
+            (d[1:] if d else info) if info in (".", "") else info + d
+            for info, d in zip(vcf[7], distances)
+        ]
 
     # Remove the output file if it exist
     if os.path.exists(out_file):
