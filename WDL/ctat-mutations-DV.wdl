@@ -81,6 +81,7 @@ workflow ctat_mutations_DV {
         Boolean normalize_bam = true
         Int normalize_max_cov_level = 1000
         Boolean normalize_by_strand = false
+        Int normalize_memory_gb = 32
 
         # DeepVariant configuration
         # Using v1.10.0 with run_deepvariant wrapper (handles make_examples/call_variants/postprocess_variants internally)
@@ -193,6 +194,7 @@ workflow ctat_mutations_DV {
         output_unmapped_reads:{help:"Whether to output unmapped reads from STAR"}
         variant_annotation_cpu:{help:"Number of CPUs for variant annotation task"}
         normalize_max_cov_level:{help:"Maximum coverage level used during BAM normalization (per strand if normalize_by_strand is true)"}
+        normalize_memory_gb:{help:"Memory for the BAM normalization task, in GB (default 32)"}
         normalize_by_strand:{help:"Cap coverage separately on each transcribed strand, for short and long reads. Default false: coverage is capped over both strands together, which gave nearly the same variant calls and is faster. Set true to protect antisense reads where the opposite strand is very highly expressed."}
 
         plugins_path:{help:"Path to plugins"}
@@ -257,6 +259,7 @@ workflow ctat_mutations_DV {
             max_coverage = normalize_max_cov_level,
             use_bamsifter = !is_long_reads,
             split_by_strand = normalize_by_strand,
+            memory_gb = normalize_memory_gb,
             scripts_path = scripts_path,
             docker = docker,
             preemptible = preemptible
@@ -1494,6 +1497,7 @@ task NormalizeBam {
         Int max_coverage = 1000
         Boolean use_bamsifter = false
         Boolean split_by_strand = false
+        Int memory_gb = 32
         String scripts_path
         String docker
         Int preemptible
@@ -1556,7 +1560,7 @@ task NormalizeBam {
     runtime {
         docker: docker
         bootDiskSizeGb: 12
-        memory: "32G"
+        memory: memory_gb + "G"
         disks: "local-disk " + ceil(size(input_bam, "GB")*6 + 10) + " HDD"
         preemptible: preemptible
         cpu: 1

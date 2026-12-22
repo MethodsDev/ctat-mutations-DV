@@ -25,6 +25,7 @@ def main():
     parser.add_argument("--output_bam", type=str, required=True, help="output for normalied bam file")
     parser.add_argument("--normalize_max_cov_level", type=int, default=1000, help="normalize to max read coverage level before assembly (default: 1000)")
     parser.add_argument("--read_start_bin_size", type=int, default=100, help="group alignments by start positions every --read_start_bin_size number of bases along the genome")
+    parser.add_argument("--stream_bin_after", type=int, default=1000000, help="a start bin with more reads than this is sampled by streaming (reservoir sampling) instead of being held in memory (default: 1000000)")
     parser.add_argument("--random_seed", type=int, default=42, help="random seed for reproducible sampling (default: 42)")
     parser.add_argument("--use_bamsifter", action="store_true", help="use plugins/bamsifter for per-strand normalization instead of the in-tree pysam implementation")
     parser.add_argument("--no_strand_split", action="store_true", help="cap coverage over both strands together instead of separately on each strand")
@@ -48,7 +49,7 @@ def main():
         if use_bamsifter:
             sift_bam_with_bamsifter(input_bam_filename, output_bam_filename, normalize_max_cov_level, bamsifter_prog)
         else:
-            sift_bam(input_bam_filename, output_bam_filename, normalize_max_cov_level, read_start_bin_size)
+            sift_bam(input_bam_filename, output_bam_filename, normalize_max_cov_level, read_start_bin_size, args.stream_bin_after)
         subprocess.check_call(["samtools", "index", output_bam_filename])
         logger.info("Done.  See normalized bam: {}".format(output_bam_filename))
         sys.exit(0)
@@ -79,7 +80,7 @@ def main():
             if use_bamsifter:
                 sift_bam_with_bamsifter(SS_bam_file, norm_bam_filename, normalize_max_cov_level, bamsifter_prog)
             else:
-                sift_bam(SS_bam_file, norm_bam_filename, normalize_max_cov_level, read_start_bin_size)
+                sift_bam(SS_bam_file, norm_bam_filename, normalize_max_cov_level, read_start_bin_size, args.stream_bin_after)
             subprocess.check_call(f"touch {norm_bam_checkpoint}", shell=True)
         
         SS_norm_bam_files.append(norm_bam_filename)
@@ -101,7 +102,7 @@ def main():
     sys.exit(0)
 
 
-def sift_bam(SS_bam_file, norm_bam_filename, normalize_max_cov_level, read_start_bin_size):
+def sift_bam(SS_bam_file, norm_bam_filename, normalize_max_cov_level, read_start_bin_size, stream_bin_after=1000000):
 
     bamfile_reader = pysam.AlignmentFile(SS_bam_file, "rb")
 
@@ -112,6 +113,14 @@ def sift_bam(SS_bam_file, norm_bam_filename, normalize_max_cov_level, read_start
 
     read_queue = list()
 
+    # A bin's reads are held in memory and sampled down when the bin ends. That is fine for
+    # ordinary bins, but one locus can hold millions of molecules (e.g. IGK in plasma cells)
+    # and then the list alone exhausts the task's memory. Past STREAM_AFTER reads the bin
+    # switches to reservoir sampling, which keeps only normalize_max_cov_level reads. Bins
+    # below the switch take exactly the same path as before, so their output is unchanged.
+    STREAM_AFTER = stream_bin_after
+    reservoir = None   # list of (index, read) once a bin has switched to reservoir sampling
+    n_in_bin = 0
 
     def write_reads(read_list):
 
@@ -123,6 +132,28 @@ def sift_bam(SS_bam_file, norm_bam_filename, normalize_max_cov_level, read_start
             bam_writer.write(read)
         
         return
+
+    def start_reservoir(read_list):
+        # Algorithm R over the reads seen so far, then continued read by read in add_read.
+        res = [(i, read_list[i]) for i in range(normalize_max_cov_level)]
+        for i in range(normalize_max_cov_level, len(read_list)):
+            j = random.randint(0, i)
+            if j < normalize_max_cov_level:
+                res[j] = (i, read_list[i])
+        return res
+
+    def flush_bin():
+        nonlocal reservoir, n_in_bin
+        if reservoir is not None:
+            # keep the reads in input (coordinate) order
+            for _, read in sorted(reservoir, key=lambda x: x[0]):
+                bam_writer.write(read)
+            logger.info(f"bin with {n_in_bin} reads sampled by streaming to {len(reservoir)}")
+            reservoir = None
+        elif len(read_queue) > 0:
+            write_reads(read_queue)
+        read_queue.clear()
+        n_in_bin = 0
 
     
     # until_eof: the input bam may have no index. Unplaced reads sort last and are dropped.
@@ -137,18 +168,23 @@ def sift_bam(SS_bam_file, norm_bam_filename, normalize_max_cov_level, read_start
 
                     
         if prev_chrom != chrom or read_bin != prev_read_bin:
+            flush_bin()
 
-            if len(read_queue) > 0:
-                write_reads(read_queue)
+        if reservoir is None:
+            read_queue.append(read)
+            if len(read_queue) >= STREAM_AFTER and STREAM_AFTER > normalize_max_cov_level:
+                reservoir = start_reservoir(read_queue)
                 read_queue.clear()
-
-        read_queue.append(read)
+        else:
+            j = random.randint(0, n_in_bin)
+            if j < normalize_max_cov_level:
+                reservoir[j] = (n_in_bin, read)
+        n_in_bin += 1
         
         prev_chrom = chrom
         prev_read_bin = read_bin
 
-    if len(read_queue) > 0:
-        write_reads(read_queue)
+    flush_bin()
 
     bam_writer.close()
     bamfile_reader.close()

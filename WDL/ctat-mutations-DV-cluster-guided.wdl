@@ -109,6 +109,7 @@ workflow ctat_mutations_DV_cluster_guided {
         Int deepvariant_shards = 18
         Int normalize_max_cov_level = 1000
         Boolean normalize_by_strand = false
+        Int normalize_memory_gb = 32
 
         Int variant_annotation_cpu = 5
 
@@ -141,8 +142,10 @@ workflow ctat_mutations_DV_cluster_guided {
             umi_bam_tag = umi_bam_tag,
             normalize_max_cov_level = normalize_max_cov_level,
             normalize_by_strand = normalize_by_strand,
+            normalize_memory_gb = normalize_memory_gb,
             annotate_variants = true,
             filter_cancer_variants = true,
+            singlecell_mode = true,
             db_snp_vcf = db_snp_vcf,
             db_snp_vcf_index = db_snp_vcf_index,
             gnomad_vcf = gnomad_vcf,
@@ -222,6 +225,7 @@ workflow ctat_mutations_DV_cluster_guided {
                 umi_bam_tag = umi_bam_tag,
                 normalize_max_cov_level = normalize_max_cov_level,
                 normalize_by_strand = normalize_by_strand,
+                normalize_memory_gb = normalize_memory_gb,
                 annotate_variants = false,
                 filter_cancer_variants = false,
                 deepvariant_use_gpu = deepvariant_use_gpu,
@@ -329,7 +333,7 @@ workflow ctat_mutations_DV_cluster_guided {
                 bai = ClusterArm.variant_calling_bai[i],
                 ref_fasta = ref_fasta,
                 ref_fasta_index = ref_fasta_index,
-                cluster = PartitionBamByCellCluster.cluster_names[i],
+                cluster = cluster_name[i],
                 sites_vcf = BuildUnionSites.sites_vcf,
                 cell_barcode_tag = cell_barcode_bam_tag,
                 umi_tag = umi_bam_tag,
@@ -434,6 +438,7 @@ workflow ctat_mutations_DV_cluster_guided {
         File? full_sample_annotated_vcf = FullSample.annotated_vcf
         File? full_sample_cancer_igv_report = FullSample.cancer_igv_report
         File? full_sample_cancer_variants_tsv = FullSample.cancer_variants_tsv
+        File? full_sample_single_cell_report_tsv_gz = FullSample.single_cell_report_tsv_gz
 
         # the headline product: one VCF, clusters as samples, per-cluster evidence and annotations
         File joint_cluster_vcf = BuildJointClusterVCF.joint_vcf

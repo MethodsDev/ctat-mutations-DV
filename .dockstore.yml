@@ -12,3 +12,9 @@ workflows:
      authors:
          - name: Brian Haas
            email: bhaas@broadinstitute.org
+   - name: ctat-mutations-DV-cluster-guided
+     subclass: WDL
+     primaryDescriptorPath: /WDL/ctat-mutations-DV-cluster-guided.wdl
+     authors:
+         - name: Brian Haas
+           email: bhaas@broadinstitute.org

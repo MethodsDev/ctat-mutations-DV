@@ -25,6 +25,7 @@ workflow ctat_mutations_DV_Terra_hg38 {
     String umi_bam_tag = "XM"
     Int normalize_max_cov_level = 1000
     Boolean normalize_by_strand = false
+    Int normalize_memory_gb = 32
     Boolean is_long_reads = false
     Int preemptible = 2  # preemptible attempts per task before falling back to a regular VM; 0 disables
 
@@ -113,6 +114,7 @@ workflow ctat_mutations_DV_Terra_hg38 {
       umi_bam_tag = umi_bam_tag,
       normalize_max_cov_level = normalize_max_cov_level,
       normalize_by_strand = normalize_by_strand,
+      normalize_memory_gb = normalize_memory_gb,
       is_long_reads = is_long_reads,
       pipe_inputs_config = pipe_inputs_config,
       pon_vcf = pon_vcf_use,
