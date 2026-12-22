@@ -1,3 +1,17 @@
+# Release 6.1.2 December 22, 2026
+    -cluster-guided workflow: on Dockstore as ctat-mutations-DV-cluster-guided.
+    -cluster-guided workflow: the full-sample arm now makes the single-cell variant report, exposed as
+     full_sample_single_cell_report_tsv_gz. It was not made at all before.
+    -coverage capping: a 100-bp start bin with more than a million reads is now sampled by streaming
+     instead of being held in memory, so one very deep locus (e.g. IGK in plasma cells) no longer
+     runs the task out of memory. Bins below that size are sampled exactly as before.
+    -coverage capping: new input normalize_memory_gb (default 32) in every workflow.
+    -cluster-guided workflow: the re-count step takes each cluster's name from its BAM, as the other
+     per-cluster steps do, rather than from a separately sorted list.
+    -splice-distance (DJ) annotation: a record with no other INFO fields now gets DJ=n rather than
+     .;DJ=n, which bcftools rejected in the next (panel of normals) step. Seen with incl_splice_dist
+     on, for sites with no RNA-editing annotation.
+
 # Release 6.1.1 December 21, 2026
     -cluster-guided workflow: the splice-distance (DJ) annotation of the union site list no longer
      fails with KeyError: 12 when a splice-adjacent BED is supplied. annotate_DJ.py assumed a VCF

@@ -40,7 +40,7 @@ DV_with_gvcf:
 ## Docker
 
 DV_standard_docker:
-	docker run --rm -v `pwd`:/data -v ${CTAT_GENOME_LIB}:/ctat_genome_lib_dir:ro trinityctat/ctat_mutations_dv:6.1.1 /usr/local/src/ctat-mutations/ctat-mutations-DV --left /data/reads_1.fastq.gz --right /data/reads_2.fastq.gz --sample_id example.DV.docker --genome_lib_dir /ctat_genome_lib_dir -O /data/example.DV_standard.Docker
+	docker run --rm -v `pwd`:/data -v ${CTAT_GENOME_LIB}:/ctat_genome_lib_dir:ro trinityctat/ctat_mutations_dv:6.1.2 /usr/local/src/ctat-mutations/ctat-mutations-DV --left /data/reads_1.fastq.gz --right /data/reads_2.fastq.gz --sample_id example.DV.docker --genome_lib_dir /ctat_genome_lib_dir -O /data/example.DV_standard.Docker
 
 DV_standard_docker_latest:
 	docker run --rm -v `pwd`:/data -v ${CTAT_GENOME_LIB}:/ctat_genome_lib_dir:ro trinityctat/ctat_mutations_dv:latest /usr/local/src/ctat-mutations/ctat-mutations-DV --left /data/reads_1.fastq.gz --right /data/reads_2.fastq.gz --sample_id example.DV.docker --genome_lib_dir /ctat_genome_lib_dir -O /data/example.DV_standard.Docker
@@ -48,7 +48,7 @@ DV_standard_docker_latest:
 ## Singularity
 
 DV_standard_singularity:
-	singularity exec -e -B `pwd`:/data -B ${CTAT_GENOME_LIB}:/ctat_genome_lib_dir:ro ../Docker/ctat_mutations.v6.1.1.simg /usr/local/src/ctat-mutations/ctat-mutations-DV --left /data/reads_1.fastq.gz --right /data/reads_2.fastq.gz --sample_id example.DV.singularity --genome_lib_dir /ctat_genome_lib_dir -O /data/example.DV_standard.Singularity
+	singularity exec -e -B `pwd`:/data -B ${CTAT_GENOME_LIB}:/ctat_genome_lib_dir:ro ../Docker/ctat_mutations.v6.1.2.simg /usr/local/src/ctat-mutations/ctat-mutations-DV --left /data/reads_1.fastq.gz --right /data/reads_2.fastq.gz --sample_id example.DV.singularity --genome_lib_dir /ctat_genome_lib_dir -O /data/example.DV_standard.Singularity
 
 
 ##########################################
